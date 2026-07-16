@@ -1,6 +1,6 @@
 # Devil's Advocate - Discussion persistence: slug, `task.md`, `state.json`, `transcript.jsonl`, `transcript.md`
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -33,14 +33,14 @@ list of turn records rather than pre-formatted display strings.
 
 ## Acceptance criteria
 
-- [ ] Starting a discussion creates `.pi/discussions/<slug>/` where `<slug>` is auto-derived from the task text (lowercase, hyphenated), or the explicit `--slug <name>` value if given.
-- [ ] Auto-derived slugs that collide with an existing directory get a numeric suffix (`-2`, `-3`, ...) rather than overwriting or erroring.
-- [ ] `task.md` is written at discussion start with frontmatter `panel: <resolved panel name>` and body equal to the raw task text.
-- [ ] `transcript.jsonl` gets one structured record appended per completed turn (persona, tool calls, final reply text, timestamp), and this happens incrementally (after each turn), not only at the end of the run.
-- [ ] `transcript.md` is regenerated from `transcript.jsonl` after each turn and is human-readable (persona-attributed sections in chronological order).
-- [ ] `state.json` exists from the start of the run, is updated after each turn, and at minimum tracks `status`, current round number, and which persona's turn is next.
-- [ ] When the run ends via the existing `maxRounds` cap (from #02), `state.json`'s final `status` is `max_rounds_reached`; if a future conclusion mechanism isn't implemented yet, ending "normally" for now (loop simply finishes) is acceptable as `concluded` — document whichever the implementation naturally produces, to be reconciled once #07/#08 land.
-- [ ] All persisted JSON/JSONL files are valid, parseable JSON on every write (no partial/corrupt writes even if inspected mid-run).
+- [x] Starting a discussion creates `.pi/discussions/<slug>/` where `<slug>` is auto-derived from the task text (lowercase, hyphenated), or the explicit `--slug <name>` value if given.
+- [x] Auto-derived slugs that collide with an existing directory get a numeric suffix (`-2`, `-3`, ...) rather than overwriting or erroring.
+- [x] `task.md` is written at discussion start with frontmatter `panel: <resolved panel name>` and body equal to the raw task text.
+- [x] `transcript.jsonl` gets one structured record appended per completed turn (persona, tool calls, final reply text, timestamp), and this happens incrementally (after each turn), not only at the end of the run.
+- [x] `transcript.md` is regenerated from `transcript.jsonl` after each turn and is human-readable (persona-attributed sections in chronological order).
+- [x] `state.json` exists from the start of the run, is updated after each turn, and at minimum tracks `status`, current round number, and which persona's turn is next.
+- [x] When the run ends via the existing `maxRounds` cap (from #02), `state.json`'s final `status` is `max_rounds_reached`; if a future conclusion mechanism isn't implemented yet, ending "normally" for now (loop simply finishes) is acceptable as `concluded` — document whichever the implementation naturally produces, to be reconciled once #07/#08 land. (This slice's loop only ever ends via the `maxRounds` cap, since `propose_conclusion` doesn't exist yet — `concluded` is unreachable until #07 lands.)
+- [x] All persisted JSON/JSONL files are valid, parseable JSON on every write (no partial/corrupt writes even if inspected mid-run).
 
 ## Blocked by
 

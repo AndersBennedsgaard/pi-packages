@@ -1,6 +1,6 @@
 # Devil's Advocate - `--panel` selection + editor-based task input fallback
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -26,12 +26,12 @@ discussion without error noise.
 
 ## Acceptance criteria
 
-- [ ] `/discuss --panel <name> <task text>` resolves and uses the named panel instead of `defaultPanel`.
-- [ ] `/discuss <task text>` (no `--panel`) still resolves `defaultPanel`, unchanged from #01/#02 behavior.
-- [ ] `/discuss --panel <unknown-name> <task text>` fails with a clear error message listing available panel names, without crashing the extension or partially starting a discussion.
-- [ ] `.pi/discussions.config.json` has at least two panels defined so `--panel` selection is meaningfully testable.
-- [ ] `/discuss` with no task text (with or without `--panel`) opens an editor pre-filled with a task template; submitting starts the discussion with the entered text; cancelling exits cleanly with no discussion started.
-- [ ] Flag parsing correctly separates `--panel <name>` from the remaining task text regardless of flag position (e.g. `--panel x do the thing` and `do the thing --panel x` — pick and document one supported ordering convention if full positional flexibility isn't warranted, but at minimum `--panel <name>` followed by task text must work).
+- [x] `/discuss --panel <name> <task text>` resolves and uses the named panel instead of `defaultPanel`.
+- [x] `/discuss <task text>` (no `--panel`) still resolves `defaultPanel`, unchanged from #01/#02 behavior.
+- [x] `/discuss --panel <unknown-name> <task text>` fails with a clear error message listing available panel names, without crashing the extension or partially starting a discussion.
+- [x] `.pi/discussions.config.json` has at least two panels defined so `--panel` selection is meaningfully testable.
+- [x] `/discuss` with no task text (with or without `--panel`) opens an editor pre-filled with a task template; submitting starts the discussion with the entered text; cancelling exits cleanly with no discussion started.
+- [x] Flag parsing correctly separates `--panel <name>` from the remaining task text regardless of flag position (e.g. `--panel x do the thing` and `do the thing --panel x` — pick and document one supported ordering convention if full positional flexibility isn't warranted, but at minimum `--panel <name>` followed by task text must work).
 
 ## Blocked by
 

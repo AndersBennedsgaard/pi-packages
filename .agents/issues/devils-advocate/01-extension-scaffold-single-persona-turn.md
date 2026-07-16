@@ -1,6 +1,6 @@
 # Devil's Advocate - Extension scaffold + single-persona single-turn `/discuss`
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -35,13 +35,13 @@ panel referencing both, even though only the first is used here.
 
 ## Acceptance criteria
 
-- [ ] `.pi/discussion-personas/engineer.md` and `.pi/discussion-personas/devils-advocate.md` exist with valid frontmatter (`name`, `description`, `model`, optional `tools`) and self-contained system-prompt bodies.
-- [ ] `.pi/discussions.config.json` exists with a `defaultPanel` and a `panels` map containing at least one panel referencing both starter personas, a `turnStrategy` of `"round-robin"`, and a `maxRounds` value.
-- [ ] Config loading rejects a `turnStrategy` value other than `"round-robin"` with a clear error message, without crashing the extension.
-- [ ] Config loading rejects a persona missing the required `model` field with a clear error message (does not silently fall back to any default model).
-- [ ] Running `/discuss <task text>` in an interactive pi session: resolves the default panel, loads its first persona, creates an in-process `AgentSession` for that persona (not a subprocess `pi` invocation), sends the task text, and streams/renders the persona's reply live in the TUI.
-- [ ] The persona's configured `tools` (default read-only: `read, grep, find, ls`) are actually available to it and usable during the turn.
-- [ ] No files are written under `.pi/discussions/` yet — this slice has no persistence.
+- [x] `.pi/discussion-personas/engineer.md` and `.pi/discussion-personas/devils-advocate.md` exist with valid frontmatter (`name`, `description`, `model`, optional `tools`) and self-contained system-prompt bodies.
+- [x] `.pi/discussions.config.json` exists with a `defaultPanel` and a `panels` map containing at least one panel referencing both starter personas, a `turnStrategy` of `"round-robin"`, and a `maxRounds` value.
+- [x] Config loading rejects a `turnStrategy` value other than `"round-robin"` with a clear error message, without crashing the extension.
+- [x] Config loading rejects a persona missing the required `model` field with a clear error message (does not silently fall back to any default model).
+- [x] Running `/discuss <task text>` in an interactive pi session: resolves the default panel, loads its first persona, creates an in-process `AgentSession` for that persona (not a subprocess `pi` invocation), sends the task text, and streams/renders the persona's reply live in the TUI.
+- [x] The persona's configured `tools` (default read-only: `read, grep, find, ls`) are actually available to it and usable during the turn.
+- [x] No files are written under `.pi/discussions/` yet — this slice has no persistence.
 
 ## Blocked by
 

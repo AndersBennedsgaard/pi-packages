@@ -1,6 +1,6 @@
 # Devil's Advocate - `propose_conclusion` handshake + early consensus conclusion + `resolution.md`
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 

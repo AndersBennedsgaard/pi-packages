@@ -1,6 +1,6 @@
 # Devil's Advocate - `ask_user` tool: blocking human-question flow mid-turn
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -33,13 +33,13 @@ discussion.
 
 ## Acceptance criteria
 
-- [ ] Every persona's `AgentSession` has the `ask_user` tool available regardless of its configured `tools` list (it's always added, not opt-in per persona).
-- [ ] Calling `ask_user({ question })` blocks the `/discuss` command's execution, presents the question via `ctx.ui.editor(...)`, and does not proceed until the human submits (or explicitly cancels) an answer.
-- [ ] The submitted answer is returned as the tool's result to the calling persona, and that same persona's turn continues (it is not treated as ending the turn or advancing to the next persona).
-- [ ] Cancelling the `ask_user` editor prompt (rather than submitting an answer) is handled gracefully — defined and documented behavior (e.g. an empty/"no answer given" result returned to the persona) rather than crashing the discussion.
-- [ ] `engineer.md` and `devils-advocate.md` are updated with explicit, self-contained guidance on when to call `ask_user`, without relying on any shared/injected boilerplate from the orchestrator.
-- [ ] The question and its answer both appear in the live TUI rendering during the turn in which they occur.
-- [ ] The question and its answer are both recorded in `transcript.jsonl` and reflected in the regenerated `transcript.md`.
+- [x] Every persona's `AgentSession` has the `ask_user` tool available regardless of its configured `tools` list (it's always added, not opt-in per persona).
+- [x] Calling `ask_user({ question })` blocks the `/discuss` command's execution, presents the question via `ctx.ui.editor(...)`, and does not proceed until the human submits (or explicitly cancels) an answer.
+- [x] The submitted answer is returned as the tool's result to the calling persona, and that same persona's turn continues (it is not treated as ending the turn or advancing to the next persona).
+- [x] Cancelling the `ask_user` editor prompt (rather than submitting an answer) is handled gracefully — defined and documented behavior (e.g. an empty/"no answer given" result returned to the persona) rather than crashing the discussion.
+- [x] `engineer.md` and `devils-advocate.md` are updated with explicit, self-contained guidance on when to call `ask_user`, without relying on any shared/injected boilerplate from the orchestrator.
+- [x] The question and its answer both appear in the live TUI rendering during the turn in which they occur.
+- [x] The question and its answer are both recorded in `transcript.jsonl` and reflected in the regenerated `transcript.md`.
 
 ## Blocked by
 

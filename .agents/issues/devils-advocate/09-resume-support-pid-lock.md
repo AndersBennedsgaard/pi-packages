@@ -1,6 +1,6 @@
 # Devil's Advocate - `--resume` support + PID lock file (stale-lock recovery)
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -31,13 +31,13 @@ double-released or left dangling).
 
 ## Acceptance criteria
 
-- [ ] `/discuss --resume <slug>` for a discussion previously left in `status: running`, `max_rounds_reached`, or `concluded` behaves correctly: `running`/anything mid-flight continues from the correct next turn; attempting to resume an already-`concluded` discussion is rejected with a clear message rather than silently restarting it.
-- [ ] Resuming correctly reconstructs the full transcript from `transcript.jsonl` and continues live rendering as if the discussion had never stopped (no duplicated or missing turns in `transcript.md` after resuming).
-- [ ] A `--resume` invocation for a slug that doesn't exist under `.pi/discussions/` fails with a clear error rather than creating a new discussion under that name.
-- [ ] Starting or resuming a discussion acquires `.pi/discussions/<slug>/.lock` containing the current process's PID.
-- [ ] Attempting to start or resume the same slug while a live process already holds its lock fails fast with an error naming the holding PID, without corrupting any persisted state.
-- [ ] A lock file referencing a PID that is no longer running is automatically detected and cleared, allowing the run to proceed.
-- [ ] The lock is released on normal (successful or `max_rounds_reached`/`concluded`) completion of a run.
+- [x] `/discuss --resume <slug>` for a discussion previously left in `status: running`, `max_rounds_reached`, or `concluded` behaves correctly: `running`/anything mid-flight continues from the correct next turn; attempting to resume an already-`concluded` discussion is rejected with a clear message rather than silently restarting it.
+- [x] Resuming correctly reconstructs the full transcript from `transcript.jsonl` and continues live rendering as if the discussion had never stopped (no duplicated or missing turns in `transcript.md` after resuming).
+- [x] A `--resume` invocation for a slug that doesn't exist under `.pi/discussions/` fails with a clear error rather than creating a new discussion under that name.
+- [x] Starting or resuming a discussion acquires `.pi/discussions/<slug>/.lock` containing the current process's PID.
+- [x] Attempting to start or resume the same slug while a live process already holds its lock fails fast with an error naming the holding PID, without corrupting any persisted state.
+- [x] A lock file referencing a PID that is no longer running is automatically detected and cleared, allowing the run to proceed.
+- [x] The lock is released on normal (successful or `max_rounds_reached`/`concluded`) completion of a run.
 
 ## Blocked by
 

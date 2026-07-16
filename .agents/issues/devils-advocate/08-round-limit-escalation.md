@@ -1,6 +1,6 @@
 # Devil's Advocate - Round-limit structured escalation (extend / force-conclude / redirect)
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -34,12 +34,12 @@ prompt, not a different flow.
 
 ## Acceptance criteria
 
-- [ ] Hitting `maxRounds` without a prior `propose_conclusion` consensus presents a structured, three-option choice UI (not a free-text prompt) to the human.
-- [ ] Choosing "Extend" grants exactly one more full block of `maxRounds` rounds and resumes round-robin correctly from the exact turn/persona it left off at.
-- [ ] Choosing "Force-conclude now" ends the discussion immediately, performs a one-off synthesis call over the transcript, writes the result to `resolution.md`, and sets `state.json`'s `status` to `concluded`.
-- [ ] Choosing "Redirect" opens an editor for free-text guidance, injects the submitted text as the next round's input, resets the round counter, and resumes the discussion normally.
-- [ ] If `maxRounds` is hit again after an "Extend" choice, the same three-option escalation is presented again (not skipped, not auto-repeating the previous choice).
-- [ ] The escalation prompt, the choice made, and its outcome are all recorded in `transcript.jsonl`/reflected in `transcript.md`.
+- [x] Hitting `maxRounds` without a prior `propose_conclusion` consensus presents a structured, three-option choice UI (not a free-text prompt) to the human.
+- [x] Choosing "Extend" grants exactly one more full block of `maxRounds` rounds and resumes round-robin correctly from the exact turn/persona it left off at.
+- [x] Choosing "Force-conclude now" ends the discussion immediately, performs a one-off synthesis call over the transcript, writes the result to `resolution.md`, and sets `state.json`'s `status` to `concluded`.
+- [x] Choosing "Redirect" opens an editor for free-text guidance, injects the submitted text as the next round's input, resets the round counter, and resumes the discussion normally.
+- [x] If `maxRounds` is hit again after an "Extend" choice, the same three-option escalation is presented again (not skipped, not auto-repeating the previous choice).
+- [x] The escalation prompt, the choice made, and its outcome are all recorded in `transcript.jsonl`/reflected in `transcript.md`.
 
 ## Blocked by
 

@@ -1,6 +1,6 @@
 # Devil's Advocate - Round-robin multi-persona loop with fixed `maxRounds` cap
 
-Status: Not started
+Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
@@ -26,12 +26,12 @@ produced it (e.g. `[engineer]: ...` / `[devils-advocate]: ...`).
 
 ## Acceptance criteria
 
-- [ ] `/discuss <task text>` runs every persona listed in the resolved panel, in config-defined order, repeating for `maxRounds` full rounds.
-- [ ] Each persona's turn receives the full running transcript so far (task + all prior replies across all personas) as its input, not just the immediately preceding message.
-- [ ] Each persona retains its own distinct `AgentSession`/system prompt across turns (i.e. the engineer persona doesn't inherit the devils-advocate's system prompt or vice versa).
-- [ ] Live rendering shows, per turn: which persona is speaking, any tool calls it made (tool name + key args), and its final reply text — not collapsed/summarized.
-- [ ] After `maxRounds` full rounds with no other stopping condition, the loop ends cleanly with a clear message (e.g. "reached round limit (N rounds), stopping") rather than looping forever or erroring.
-- [ ] No files are written under `.pi/discussions/` yet — persistence is out of scope for this slice.
+- [x] `/discuss <task text>` runs every persona listed in the resolved panel, in config-defined order, repeating for `maxRounds` full rounds.
+- [x] Each persona's turn receives the full running transcript so far (task + all prior replies across all personas) as its input, not just the immediately preceding message.
+- [x] Each persona retains its own distinct `AgentSession`/system prompt across turns (i.e. the engineer persona doesn't inherit the devils-advocate's system prompt or vice versa).
+- [x] Live rendering shows, per turn: which persona is speaking, any tool calls it made (tool name + key args), and its final reply text — not collapsed/summarized.
+- [x] After `maxRounds` full rounds with no other stopping condition, the loop ends cleanly with a clear message (e.g. "reached round limit (N rounds), stopping") rather than looping forever or erroring.
+- [x] No files are written under `.pi/discussions/` yet — persistence is out of scope for this slice.
 
 ## Blocked by
 
