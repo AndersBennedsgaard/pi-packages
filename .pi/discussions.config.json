@@ -1,0 +1,16 @@
+{
+  "personasDir": ".pi/discussion-personas",
+  "defaultPanel": "default",
+  "panels": {
+    "default": {
+      "personas": ["engineer", "devils-advocate"],
+      "turnStrategy": "round-robin",
+      "maxRounds": 12
+    },
+    "quick": {
+      "personas": ["devils-advocate"],
+      "turnStrategy": "round-robin",
+      "maxRounds": 4
+    }
+  }
+}
