@@ -21,54 +21,62 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { CONFIG_DIR_NAME, parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import {
+  CONFIG_DIR_NAME,
+  parseFrontmatter,
+} from "@earendil-works/pi-coding-agent";
 
 export const DISCUSSIONS_DIR_NAME = `${CONFIG_DIR_NAME}/discussions`;
 
-export type DiscussionStatus = "running" | "concluded" | "max_rounds_reached" | "paused" | "errored";
+export type DiscussionStatus =
+  | "running"
+  | "concluded"
+  | "max_rounds_reached"
+  | "paused"
+  | "errored";
 
 export interface ToolCallRecord {
-	name: string;
-	args: Record<string, unknown>;
-	/**
-	 * Populated only for tool calls whose result is meaningful to show inline
-	 * in the transcript (currently just `ask_user`'s answer/no-answer text),
-	 * so ordinary read-only tool output doesn't bloat the persisted record.
-	 */
-	result?: string;
+  name: string;
+  args: Record<string, unknown>;
+  /**
+   * Populated only for tool calls whose result is meaningful to show inline
+   * in the transcript (currently just `ask_user`'s answer/no-answer text),
+   * so ordinary read-only tool output doesn't bloat the persisted record.
+   */
+  result?: string;
 }
 
 export interface TranscriptRecord {
-	persona: string;
-	round: number;
-	toolCalls: ToolCallRecord[];
-	text: string;
-	timestamp: string;
-	/**
-	 * Distinguishes a normal round-robin turn ("turn", the default when
-	 * omitted, for backward compatibility with earlier transcripts) from a
-	 * `propose_conclusion` side-check turn ("sidecheck") or a system-authored
-	 * record about the handshake's outcome ("system", e.g. the discussion
-	 * concluding by consensus or a proposal lapsing). Purely informational --
-	 * round-robin bookkeeping never depends on it.
-	 */
-	kind?: "turn" | "sidecheck" | "system";
+  persona: string;
+  round: number;
+  toolCalls: ToolCallRecord[];
+  text: string;
+  timestamp: string;
+  /**
+   * Distinguishes a normal round-robin turn ("turn", the default when
+   * omitted, for backward compatibility with earlier transcripts) from a
+   * `propose_conclusion` side-check turn ("sidecheck") or a system-authored
+   * record about the handshake's outcome ("system", e.g. the discussion
+   * concluding by consensus or a proposal lapsing). Purely informational --
+   * round-robin bookkeeping never depends on it.
+   */
+  kind?: "turn" | "sidecheck" | "system";
 }
 
 export interface DiscussionState {
-	status: DiscussionStatus;
-	panel: string;
-	round: number;
-	nextPersona: string | null;
-	maxRounds: number;
-	updatedAt: string;
-	/**
-	 * Set only when `status` is `"errored"`: the last error message from the
-	 * persona turn whose bounded retries were exhausted, so it's inspectable
-	 * via `/discussions` or directly in `state.json` without having to dig
-	 * through `transcript.md`.
-	 */
-	lastError?: string;
+  status: DiscussionStatus;
+  panel: string;
+  round: number;
+  nextPersona: string | null;
+  maxRounds: number;
+  updatedAt: string;
+  /**
+   * Set only when `status` is `"errored"`: the last error message from the
+   * persona turn whose bounded retries were exhausted, so it's inspectable
+   * via `/discussions` or directly in `state.json` without having to dig
+   * through `transcript.md`.
+   */
+  lastError?: string;
 }
 
 /**
@@ -78,13 +86,13 @@ export interface DiscussionState {
  * task text has no alphanumeric characters at all (e.g. pure punctuation).
  */
 export function slugify(text: string, maxLength = 40): string {
-	const slug = text
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, maxLength)
-		.replace(/-+$/g, "");
-	return slug || "discussion";
+  const slug = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, maxLength)
+    .replace(/-+$/g, "");
+  return slug || "discussion";
 }
 
 /**
@@ -96,52 +104,79 @@ export function slugify(text: string, maxLength = 40): string {
  * erroring on collision.
  */
 export function resolveDiscussionSlug(
-	discussionsDirAbs: string,
-	taskText: string,
-	requestedSlug?: string,
+  discussionsDirAbs: string,
+  taskText: string,
+  requestedSlug?: string,
 ): string {
-	const base = requestedSlug ? slugify(requestedSlug) : slugify(taskText);
-	let candidate = base;
-	let suffix = 2;
-	while (fs.existsSync(path.join(discussionsDirAbs, candidate))) {
-		candidate = `${base}-${suffix}`;
-		suffix++;
-	}
-	return candidate;
+  const base = requestedSlug ? slugify(requestedSlug) : slugify(taskText);
+  let candidate = base;
+  let suffix = 2;
+  while (fs.existsSync(path.join(discussionsDirAbs, candidate))) {
+    candidate = `${base}-${suffix}`;
+    suffix++;
+  }
+  return candidate;
 }
 
 export function getDiscussionsDirAbs(cwd: string): string {
-	return path.join(cwd, DISCUSSIONS_DIR_NAME);
+  return path.join(cwd, DISCUSSIONS_DIR_NAME);
 }
 
 export function getDiscussionDirAbs(cwd: string, slug: string): string {
-	return path.join(getDiscussionsDirAbs(cwd), slug);
+  return path.join(getDiscussionsDirAbs(cwd), slug);
 }
 
 /** Writes `content` to `filePath` atomically: write to a sibling temp file, then rename. */
 function writeFileAtomic(filePath: string, content: string): void {
-	const dir = path.dirname(filePath);
-	const tmpPath = path.join(dir, `.${path.basename(filePath)}.tmp-${process.pid}-${Date.now()}`);
-	fs.writeFileSync(tmpPath, content, "utf-8");
-	fs.renameSync(tmpPath, filePath);
+  const dir = path.dirname(filePath);
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.tmp-${process.pid}-${Date.now()}`,
+  );
+  fs.writeFileSync(tmpPath, content, "utf-8");
+  fs.renameSync(tmpPath, filePath);
 }
 
 /** Escapes a value for a single-line double-quoted YAML scalar. */
 function yamlQuote(value: string): string {
-	return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * Writes `.pi/discussions/.gitignore` (ignoring everything in the directory) the
+ * first time the discussions directory is created, so generated discussion state/transcripts
+ * never need to be manually gitignored by the user. Idempotent -- a no-op if the file already
+ * exists (e.g. the user customized it, or a prior discussion already created it).
+ */
+function ensureDiscussionsGitignore(discussionsDirAbs: string): void {
+  const gitignorePath = path.join(discussionsDirAbs, ".gitignore");
+  if (fs.existsSync(gitignorePath)) return;
+  fs.mkdirSync(discussionsDirAbs, { recursive: true });
+  writeFileAtomic(gitignorePath, "*\n");
 }
 
 export function initDiscussionDir(discussionDirAbs: string): void {
-	fs.mkdirSync(discussionDirAbs, { recursive: true });
+  ensureDiscussionsGitignore(path.dirname(discussionDirAbs));
+  fs.mkdirSync(discussionDirAbs, { recursive: true });
 }
 
-export function writeTaskFile(discussionDirAbs: string, panel: string, task: string): void {
-	const content = `---\npanel: ${yamlQuote(panel)}\n---\n\n${task}\n`;
-	writeFileAtomic(path.join(discussionDirAbs, "task.md"), content);
+export function writeTaskFile(
+  discussionDirAbs: string,
+  panel: string,
+  task: string,
+): void {
+  const content = `---\npanel: ${yamlQuote(panel)}\n---\n\n${task}\n`;
+  writeFileAtomic(path.join(discussionDirAbs, "task.md"), content);
 }
 
-export function writeState(discussionDirAbs: string, state: DiscussionState): void {
-	writeFileAtomic(path.join(discussionDirAbs, "state.json"), `${JSON.stringify(state, null, 2)}\n`);
+export function writeState(
+  discussionDirAbs: string,
+  state: DiscussionState,
+): void {
+  writeFileAtomic(
+    path.join(discussionDirAbs, "state.json"),
+    `${JSON.stringify(state, null, 2)}\n`,
+  );
 }
 
 /**
@@ -150,49 +185,69 @@ export function writeState(discussionDirAbs: string, state: DiscussionState): vo
  * `appendFileSync`, so a reader parsing the file line-by-line never sees a
  * partial record even if the process is interrupted between turns.
  */
-export function appendTranscriptRecord(discussionDirAbs: string, record: TranscriptRecord): void {
-	fs.appendFileSync(path.join(discussionDirAbs, "transcript.jsonl"), `${JSON.stringify(record)}\n`, "utf-8");
+export function appendTranscriptRecord(
+  discussionDirAbs: string,
+  record: TranscriptRecord,
+): void {
+  fs.appendFileSync(
+    path.join(discussionDirAbs, "transcript.jsonl"),
+    `${JSON.stringify(record)}\n`,
+    "utf-8",
+  );
 }
 
-export function readTranscriptRecords(discussionDirAbs: string): TranscriptRecord[] {
-	const filePath = path.join(discussionDirAbs, "transcript.jsonl");
-	if (!fs.existsSync(filePath)) return [];
-	const raw = fs.readFileSync(filePath, "utf-8");
-	return raw
-		.split("\n")
-		.map((line) => line.trim())
-		.filter(Boolean)
-		.map((line) => JSON.parse(line) as TranscriptRecord);
+export function readTranscriptRecords(
+  discussionDirAbs: string,
+): TranscriptRecord[] {
+  const filePath = path.join(discussionDirAbs, "transcript.jsonl");
+  if (!fs.existsSync(filePath)) return [];
+  const raw = fs.readFileSync(filePath, "utf-8");
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as TranscriptRecord);
 }
 
 function formatToolCallLine(call: ToolCallRecord): string {
-	const preview = JSON.stringify(call.args ?? {});
-	const line = `- \`${call.name}(${preview})\``;
-	return call.result !== undefined ? `${line} → ${call.result}` : line;
+  const preview = JSON.stringify(call.args ?? {});
+  const line = `- \`${call.name}(${preview})\``;
+  return call.result !== undefined ? `${line} → ${call.result}` : line;
 }
 
 /** Renders the full transcript as human-readable markdown, chronological and persona-attributed. */
 export function renderTranscriptMarkdown(records: TranscriptRecord[]): string {
-	const sections = records.map((record) => {
-		const heading =
-			record.kind === "sidecheck"
-				? `## Round ${record.round} — ${record.persona} (conclusion side-check)`
-				: record.kind === "system"
-					? `## Round ${record.round} — system`
-					: `## Round ${record.round} — ${record.persona}`;
-		const lines = [heading, "", `_${record.timestamp}_`, ""];
-		if (record.toolCalls.length > 0) {
-			lines.push("Tool calls:", "", ...record.toolCalls.map(formatToolCallLine), "");
-		}
-		lines.push(record.text, "");
-		return lines.join("\n");
-	});
-	return `# Transcript\n\n${sections.join("\n")}`.trimEnd() + "\n";
+  const sections = records.map((record) => {
+    const heading =
+      record.kind === "sidecheck"
+        ? `## Round ${record.round} — ${record.persona} (conclusion side-check)`
+        : record.kind === "system"
+          ? `## Round ${record.round} — system`
+          : `## Round ${record.round} — ${record.persona}`;
+    const lines = [heading, "", `_${record.timestamp}_`, ""];
+    if (record.toolCalls.length > 0) {
+      lines.push(
+        "Tool calls:",
+        "",
+        ...record.toolCalls.map(formatToolCallLine),
+        "",
+      );
+    }
+    lines.push(record.text, "");
+    return lines.join("\n");
+  });
+  return `# Transcript\n\n${sections.join("\n")}`.trimEnd() + "\n";
 }
 
 /** Regenerates `transcript.md` in full from `transcript.jsonl`; called after every appended turn. */
-export function rewriteTranscriptMarkdown(discussionDirAbs: string, records: TranscriptRecord[]): void {
-	writeFileAtomic(path.join(discussionDirAbs, "transcript.md"), renderTranscriptMarkdown(records));
+export function rewriteTranscriptMarkdown(
+  discussionDirAbs: string,
+  records: TranscriptRecord[],
+): void {
+  writeFileAtomic(
+    path.join(discussionDirAbs, "transcript.md"),
+    renderTranscriptMarkdown(records),
+  );
 }
 
 /**
@@ -201,8 +256,14 @@ export function rewriteTranscriptMarkdown(discussionDirAbs: string, records: Tra
  * summary verbatim -- no synthesis/LLM call happens here (that only
  * happens in the force-conclude escalation path, a later slice).
  */
-export function writeResolutionFile(discussionDirAbs: string, summary: string): void {
-	writeFileAtomic(path.join(discussionDirAbs, "resolution.md"), `# Resolution\n\n${summary.trim()}\n`);
+export function writeResolutionFile(
+  discussionDirAbs: string,
+  summary: string,
+): void {
+  writeFileAtomic(
+    path.join(discussionDirAbs, "resolution.md"),
+    `# Resolution\n\n${summary.trim()}\n`,
+  );
 }
 
 export const LOCK_FILE_NAME = ".lock";
@@ -213,16 +274,16 @@ export const LOCK_FILE_NAME = ".lock";
  * surface a clear "already running as PID N" error.
  */
 export class DiscussionLockError extends Error {
-	constructor(
-		message: string,
-		public readonly holderPid: number,
-	) {
-		super(message);
-	}
+  constructor(
+    message: string,
+    public readonly holderPid: number,
+  ) {
+    super(message);
+  }
 }
 
 function getLockFilePathAbs(discussionDirAbs: string): string {
-	return path.join(discussionDirAbs, LOCK_FILE_NAME);
+  return path.join(discussionDirAbs, LOCK_FILE_NAME);
 }
 
 /**
@@ -231,12 +292,12 @@ function getLockFilePathAbs(discussionDirAbs: string): string {
  * (and similar "no such process") counts as dead.
  */
 function isProcessAlive(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "EPERM";
-	}
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 /**
@@ -252,98 +313,112 @@ function isProcessAlive(pid: number): boolean {
  * or clobber a lock legitimately held by some other process).
  */
 export function acquireDiscussionLock(discussionDirAbs: string): () => void {
-	const lockPathAbs = getLockFilePathAbs(discussionDirAbs);
+  const lockPathAbs = getLockFilePathAbs(discussionDirAbs);
 
-	if (fs.existsSync(lockPathAbs)) {
-		const raw = fs.readFileSync(lockPathAbs, "utf-8").trim();
-		const holderPid = Number.parseInt(raw, 10);
-		if (Number.isFinite(holderPid) && holderPid > 0 && isProcessAlive(holderPid)) {
-			throw new DiscussionLockError(
-				`Discussion is already running as PID ${holderPid} (${lockPathAbs}). Wait for it to finish before starting or resuming this discussion again.`,
-				holderPid,
-			);
-		}
-		// Stale lock (dead PID, or an unparsable/corrupt lock file) -- clear it
-		// automatically and proceed.
-		fs.rmSync(lockPathAbs, { force: true });
-	}
+  if (fs.existsSync(lockPathAbs)) {
+    const raw = fs.readFileSync(lockPathAbs, "utf-8").trim();
+    const holderPid = Number.parseInt(raw, 10);
+    if (
+      Number.isFinite(holderPid) &&
+      holderPid > 0 &&
+      isProcessAlive(holderPid)
+    ) {
+      throw new DiscussionLockError(
+        `Discussion is already running as PID ${holderPid} (${lockPathAbs}). Wait for it to finish before starting or resuming this discussion again.`,
+        holderPid,
+      );
+    }
+    // Stale lock (dead PID, or an unparsable/corrupt lock file) -- clear it
+    // automatically and proceed.
+    fs.rmSync(lockPathAbs, { force: true });
+  }
 
-	writeFileAtomic(lockPathAbs, `${process.pid}\n`);
+  writeFileAtomic(lockPathAbs, `${process.pid}\n`);
 
-	let released = false;
-	return () => {
-		if (released) return;
-		released = true;
-		try {
-			const current = fs.readFileSync(lockPathAbs, "utf-8").trim();
-			if (current === String(process.pid)) {
-				fs.rmSync(lockPathAbs, { force: true });
-			}
-		} catch {
-			// Lock file already gone (or unreadable) -- nothing left to release.
-		}
-	};
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    try {
+      const current = fs.readFileSync(lockPathAbs, "utf-8").trim();
+      if (current === String(process.pid)) {
+        fs.rmSync(lockPathAbs, { force: true });
+      }
+    } catch {
+      // Lock file already gone (or unreadable) -- nothing left to release.
+    }
+  };
 }
 
 /** True iff a discussion directory already exists on disk for this slug. */
 export function discussionDirExists(discussionDirAbs: string): boolean {
-	return fs.existsSync(discussionDirAbs) && fs.statSync(discussionDirAbs).isDirectory();
+  return (
+    fs.existsSync(discussionDirAbs) &&
+    fs.statSync(discussionDirAbs).isDirectory()
+  );
 }
 
 /** Reads back `state.json`, or `undefined` if it doesn't exist / fails to parse. */
-export function readState(discussionDirAbs: string): DiscussionState | undefined {
-	const filePath = path.join(discussionDirAbs, "state.json");
-	if (!fs.existsSync(filePath)) return undefined;
-	try {
-		return JSON.parse(fs.readFileSync(filePath, "utf-8")) as DiscussionState;
-	} catch {
-		return undefined;
-	}
+export function readState(
+  discussionDirAbs: string,
+): DiscussionState | undefined {
+  const filePath = path.join(discussionDirAbs, "state.json");
+  if (!fs.existsSync(filePath)) return undefined;
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf-8")) as DiscussionState;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface TaskFileContents {
-	panel: string;
-	task: string;
+  panel: string;
+  task: string;
 }
 
 /** Reads back `task.md` (frontmatter `panel` + body task text), or `undefined` if missing/unparseable. */
-export function readTaskFile(discussionDirAbs: string): TaskFileContents | undefined {
-	const filePath = path.join(discussionDirAbs, "task.md");
-	if (!fs.existsSync(filePath)) return undefined;
-	try {
-		const { frontmatter, body } = parseFrontmatter<Record<string, unknown>>(fs.readFileSync(filePath, "utf-8"));
-		if (typeof frontmatter.panel !== "string" || frontmatter.panel.length === 0) return undefined;
-		return { panel: frontmatter.panel, task: body.trim() };
-	} catch {
-		return undefined;
-	}
+export function readTaskFile(
+  discussionDirAbs: string,
+): TaskFileContents | undefined {
+  const filePath = path.join(discussionDirAbs, "task.md");
+  if (!fs.existsSync(filePath)) return undefined;
+  try {
+    const { frontmatter, body } = parseFrontmatter<Record<string, unknown>>(
+      fs.readFileSync(filePath, "utf-8"),
+    );
+    if (typeof frontmatter.panel !== "string" || frontmatter.panel.length === 0)
+      return undefined;
+    return { panel: frontmatter.panel, task: body.trim() };
+  } catch {
+    return undefined;
+  }
 }
 
 export interface DiscussionListEntry {
-	slug: string;
-	panel: string;
-	status: string;
-	excerpt: string;
+  slug: string;
+  panel: string;
+  status: string;
+  excerpt: string;
 }
 
 export interface DiscussionListWarning {
-	slug: string;
-	reason: string;
+  slug: string;
+  reason: string;
 }
 
 export interface DiscussionListResult {
-	discussions: DiscussionListEntry[];
-	warnings: DiscussionListWarning[];
+  discussions: DiscussionListEntry[];
+  warnings: DiscussionListWarning[];
 }
 
 /** First non-blank line of a discussion's task body, used as a short list excerpt. */
 function firstNonBlankLine(text: string): string {
-	return (
-		text
-			.split("\n")
-			.map((line) => line.trim())
-			.find((line) => line.length > 0) ?? ""
-	);
+  return (
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) ?? ""
+  );
 }
 
 /**
@@ -356,64 +431,85 @@ function firstNonBlankLine(text: string): string {
  * slug for stable, deterministic output.
  */
 export function listDiscussions(cwd: string): DiscussionListResult {
-	const discussionsDirAbs = getDiscussionsDirAbs(cwd);
-	if (!fs.existsSync(discussionsDirAbs)) {
-		return { discussions: [], warnings: [] };
-	}
+  const discussionsDirAbs = getDiscussionsDirAbs(cwd);
+  if (!fs.existsSync(discussionsDirAbs)) {
+    return { discussions: [], warnings: [] };
+  }
 
-	const entries = fs
-		.readdirSync(discussionsDirAbs, { withFileTypes: true })
-		.filter((entry) => entry.isDirectory())
-		.map((entry) => entry.name)
-		.sort((a, b) => a.localeCompare(b));
+  const entries = fs
+    .readdirSync(discussionsDirAbs, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b));
 
-	const discussions: DiscussionListEntry[] = [];
-	const warnings: DiscussionListWarning[] = [];
+  const discussions: DiscussionListEntry[] = [];
+  const warnings: DiscussionListWarning[] = [];
 
-	for (const slug of entries) {
-		const dirAbs = path.join(discussionsDirAbs, slug);
-		const taskPath = path.join(dirAbs, "task.md");
-		const statePath = path.join(dirAbs, "state.json");
+  for (const slug of entries) {
+    const dirAbs = path.join(discussionsDirAbs, slug);
+    const taskPath = path.join(dirAbs, "task.md");
+    const statePath = path.join(dirAbs, "state.json");
 
-		if (!fs.existsSync(taskPath)) {
-			warnings.push({ slug, reason: "missing task.md" });
-			continue;
-		}
-		if (!fs.existsSync(statePath)) {
-			warnings.push({ slug, reason: "missing state.json" });
-			continue;
-		}
+    if (!fs.existsSync(taskPath)) {
+      warnings.push({ slug, reason: "missing task.md" });
+      continue;
+    }
+    if (!fs.existsSync(statePath)) {
+      warnings.push({ slug, reason: "missing state.json" });
+      continue;
+    }
 
-		let panel: string;
-		let excerpt: string;
-		try {
-			const { frontmatter, body } = parseFrontmatter<Record<string, unknown>>(fs.readFileSync(taskPath, "utf-8"));
-			if (typeof frontmatter.panel !== "string" || frontmatter.panel.length === 0) {
-				warnings.push({ slug, reason: 'task.md is missing a valid "panel" frontmatter field' });
-				continue;
-			}
-			panel = frontmatter.panel;
-			excerpt = firstNonBlankLine(body);
-		} catch (error) {
-			warnings.push({ slug, reason: `failed to parse task.md: ${(error as Error).message}` });
-			continue;
-		}
+    let panel: string;
+    let excerpt: string;
+    try {
+      const { frontmatter, body } = parseFrontmatter<Record<string, unknown>>(
+        fs.readFileSync(taskPath, "utf-8"),
+      );
+      if (
+        typeof frontmatter.panel !== "string" ||
+        frontmatter.panel.length === 0
+      ) {
+        warnings.push({
+          slug,
+          reason: 'task.md is missing a valid "panel" frontmatter field',
+        });
+        continue;
+      }
+      panel = frontmatter.panel;
+      excerpt = firstNonBlankLine(body);
+    } catch (error) {
+      warnings.push({
+        slug,
+        reason: `failed to parse task.md: ${(error as Error).message}`,
+      });
+      continue;
+    }
 
-		let status: string;
-		try {
-			const parsed = JSON.parse(fs.readFileSync(statePath, "utf-8"));
-			if (!parsed || typeof parsed.status !== "string" || parsed.status.length === 0) {
-				warnings.push({ slug, reason: 'state.json is missing a valid "status" field' });
-				continue;
-			}
-			status = parsed.status;
-		} catch (error) {
-			warnings.push({ slug, reason: `failed to parse state.json: ${(error as Error).message}` });
-			continue;
-		}
+    let status: string;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(statePath, "utf-8"));
+      if (
+        !parsed ||
+        typeof parsed.status !== "string" ||
+        parsed.status.length === 0
+      ) {
+        warnings.push({
+          slug,
+          reason: 'state.json is missing a valid "status" field',
+        });
+        continue;
+      }
+      status = parsed.status;
+    } catch (error) {
+      warnings.push({
+        slug,
+        reason: `failed to parse state.json: ${(error as Error).message}`,
+      });
+      continue;
+    }
 
-		discussions.push({ slug, panel, status, excerpt });
-	}
+    discussions.push({ slug, panel, status, excerpt });
+  }
 
-	return { discussions, warnings };
+  return { discussions, warnings };
 }
