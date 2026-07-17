@@ -1,7 +1,24 @@
 /**
  * Panel/config loading for the devil's-advocate discussion extension.
  *
- * Reads `.pi/discussions.config.json`, validating that:
+ * The extension ships working defaults bundled inside its own package
+ * directory (`discussions.config.json` + `discussion-personas/`, resolved
+ * at runtime via `import.meta.url` rather than any assumption about the
+ * installing project's cwd), so `/discuss` works immediately post-install
+ * with no hand-authored config.
+ *
+ * Override precedence is whole-file, never merged field-by-field:
+ *   1. If `<cwd>/.pi/discussions.config.json` exists, it is used in its
+ *      entirety; its `personasDir` (if present) resolves relative to
+ *      `<cwd>/.pi/`, defaulting to `<cwd>/.pi/discussion-personas/`.
+ *   2. Otherwise, the package's own bundled `discussions.config.json` is
+ *      used; its `personasDir` (if present) resolves relative to the
+ *      package's own directory, defaulting to the bundled
+ *      `discussion-personas/`.
+ * A project either fully owns its customization (its own config *and* its
+ * own personas) or gets the complete bundled default — never a mix.
+ *
+ * Validates that:
  *   - `defaultPanel` is set and matches a key in `panels`.
  *   - every panel has a non-empty `personas` list, a `turnStrategy` of
  *     `"round-robin"` (the only strategy implemented so far — `"moderator"`
@@ -12,10 +29,16 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
 
-export const DEFAULT_PERSONAS_DIR = `${CONFIG_DIR_NAME}/discussion-personas`;
+export const DEFAULT_PERSONAS_DIR_NAME = "discussion-personas";
 export const CONFIG_FILE_NAME = "discussions.config.json";
+
+/** Absolute path to this package's own root directory (parent of `extensions/`), resolved at runtime rather than assumed relative to any cwd. */
+export function getPackageDir(): string {
+	return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+}
 
 /**
  * Schema-level enum. Only `"round-robin"` is implemented; `"moderator"` is
@@ -33,7 +56,8 @@ export interface PanelConfig {
 }
 
 export interface DiscussionsConfig {
-	personasDir: string;
+	/** Absolute, already-resolved persona directory — never a raw/relative string a caller still needs to join against cwd. */
+	personasDirAbs: string;
 	defaultPanel: string;
 	panels: Record<string, PanelConfig>;
 }
@@ -44,16 +68,38 @@ function fail(message: string): never {
 	throw new DiscussionsConfigError(message);
 }
 
-export function getConfigPath(cwd: string): string {
+/** Path a project may place its own whole-file override config at. */
+export function getProjectConfigPath(cwd: string): string {
 	return path.join(cwd, CONFIG_DIR_NAME, CONFIG_FILE_NAME);
 }
 
-export function loadDiscussionsConfig(cwd: string): DiscussionsConfig {
-	const configPath = getConfigPath(cwd);
+/** Path to this package's own bundled default config. */
+export function getPackageConfigPath(): string {
+	return path.join(getPackageDir(), CONFIG_FILE_NAME);
+}
 
+/**
+ * Loads the effective discussions config for `cwd`, applying whole-file
+ * (never merged) override precedence: a project-level
+ * `<cwd>/.pi/discussions.config.json`, if present, is used in its entirety
+ * (with `personasDir` resolved relative to `<cwd>/.pi/`); otherwise the
+ * package's own bundled `discussions.config.json` is used (with
+ * `personasDir` resolved relative to the package's own directory).
+ */
+export function loadDiscussionsConfig(cwd: string): DiscussionsConfig {
+	const projectConfigPath = getProjectConfigPath(cwd);
+	if (fs.existsSync(projectConfigPath)) {
+		return loadConfigFile(projectConfigPath, path.join(cwd, CONFIG_DIR_NAME));
+	}
+
+	const packageConfigPath = getPackageConfigPath();
+	return loadConfigFile(packageConfigPath, getPackageDir());
+}
+
+function loadConfigFile(configPath: string, personasBaseDir: string): DiscussionsConfig {
 	if (!fs.existsSync(configPath)) {
 		fail(
-			`Discussions config not found at ${configPath}. Create it with a "defaultPanel" and a "panels" map (see .pi/discussions.config.json in the docs/ADR).`,
+			`Discussions config not found at ${configPath}. Create it with a "defaultPanel" and a "panels" map (see discussions.config.json in the docs/ADR), or reinstall the package so its bundled default is present.`,
 		);
 	}
 
@@ -71,10 +117,14 @@ export function loadDiscussionsConfig(cwd: string): DiscussionsConfig {
 		fail(`Failed to parse ${configPath} as JSON: ${(error as Error).message}`);
 	}
 
-	return validateDiscussionsConfig(parsed, configPath);
+	return validateDiscussionsConfig(parsed, configPath, personasBaseDir);
 }
 
-export function validateDiscussionsConfig(parsed: unknown, sourceLabel: string): DiscussionsConfig {
+export function validateDiscussionsConfig(
+	parsed: unknown,
+	sourceLabel: string,
+	personasBaseDir: string,
+): DiscussionsConfig {
 	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 		fail(`${sourceLabel}: expected a JSON object at the top level.`);
 	}
@@ -112,7 +162,7 @@ export function validateDiscussionsConfig(parsed: unknown, sourceLabel: string):
 	}
 
 	return {
-		personasDir: (personasDirRaw as string | undefined) ?? DEFAULT_PERSONAS_DIR,
+		personasDirAbs: path.join(personasBaseDir, (personasDirRaw as string | undefined) ?? DEFAULT_PERSONAS_DIR_NAME),
 		defaultPanel,
 		panels,
 	};

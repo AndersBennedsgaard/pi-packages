@@ -114,7 +114,6 @@
  * See `.agents/adr/01-multi-agent-task-discussion-extension.md`.
  */
 
-import * as path from "node:path";
 import {
 	createAgentSession,
 	DefaultResourceLoader,
@@ -1315,7 +1314,7 @@ async function runDiscussCommand(
 	const slug = resolveDiscussionSlug(discussionsDirAbs, task, requestedSlug);
 	const discussionDirAbs = getDiscussionDirAbs(ctx.cwd, slug);
 
-	const personasDirAbs = path.join(ctx.cwd, config.personasDir);
+	const personasDirAbs = config.personasDirAbs;
 
 	// Load every persona listed in the panel, and resolve+create a distinct
 	// `AgentSession` for each one up front. Doing this before the loop starts
@@ -1435,7 +1434,7 @@ async function runResumeDiscussCommand(pi: ExtensionAPI, ctx: ExtensionCommandCo
 		return;
 	}
 
-	const personasDirAbs = path.join(ctx.cwd, config.personasDir);
+	const personasDirAbs = config.personasDirAbs;
 
 	// Personas are re-read fresh from disk, matching the discovery behavior
 	// used for a brand-new discussion.

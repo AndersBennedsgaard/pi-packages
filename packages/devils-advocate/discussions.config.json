@@ -1,5 +1,4 @@
 {
-  "personasDir": ".pi/discussion-personas",
   "defaultPanel": "default",
   "panels": {
     "default": {
