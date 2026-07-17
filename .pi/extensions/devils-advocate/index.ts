@@ -122,9 +122,10 @@ import {
 	type ExtensionCommandContext,
 	getAgentDir,
 	getMarkdownTheme,
-	resolveCliModel,
+	type ModelRegistry,
 	SessionManager,
 } from "@earendil-works/pi-coding-agent";
+import type { Api, Model } from "@earendil-works/pi-ai";
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { ASK_USER_TOOL_NAME, registerAskUserTool } from "./ask-user.ts";
 import { DiscussionsConfigError, loadDiscussionsConfig, type PanelConfig } from "./config.ts";
@@ -464,8 +465,77 @@ type TurnSession = {
 	persona: PersonaConfig;
 	session: Awaited<ReturnType<typeof createAgentSession>>["session"];
 	/** Resolved model, kept around so the force-conclude escalation path can run its one-off synthesis call without re-resolving. */
-	model: NonNullable<ReturnType<typeof resolveCliModel>["model"]>;
+	model: Model<Api>;
 };
+
+interface ResolvedPersonaModel {
+	model: Model<Api> | undefined;
+	error: string | undefined;
+}
+
+/**
+ * Resolves a persona's `model` frontmatter field (a plain "provider/model-id"
+ * reference, e.g. `github-copilot/claude-sonnet-5`) against `ctx.modelRegistry`.
+ *
+ * This intentionally does *not* reuse `resolveCliModel` from
+ * `@earendil-works/pi-coding-agent`: that helper takes a `ModelRuntime`
+ * (the SDK-internal, async model/auth facade), while extensions only ever
+ * get the synchronous, extension-facing `ModelRegistry` via `ctx.modelRegistry`
+ * — a different, smaller class (`getAll()`/`getAvailable()`/`find()` instead of
+ * `getModels()`/`getModel()`). Passing one where the other is expected
+ * type-checks as an error (see tsconfig.json in this directory) rather than
+ * failing at runtime.
+ *
+ * Resolution is intentionally strict (no fuzzy/partial-name matching): persona
+ * configs are explicit, version-controlled files, so failing loudly on a typo
+ * beats silently picking the "closest" model.
+ */
+function resolvePersonaModel(modelReference: string, modelRegistry: ModelRegistry): ResolvedPersonaModel {
+	const trimmed = modelReference.trim();
+	if (!trimmed) {
+		return { model: undefined, error: "No model specified." };
+	}
+
+	const availableModels = modelRegistry.getAll();
+	if (availableModels.length === 0) {
+		return {
+			model: undefined,
+			error: "No models available. Check your installation or add models to models.json.",
+		};
+	}
+
+	// Preferred, unambiguous form: "provider/model-id".
+	const slashIndex = trimmed.indexOf("/");
+	if (slashIndex !== -1) {
+		const provider = trimmed.slice(0, slashIndex);
+		const modelId = trimmed.slice(slashIndex + 1);
+		const exact = modelRegistry.find(provider, modelId);
+		if (exact) {
+			return { model: exact, error: undefined };
+		}
+	}
+
+	// Fall back to an exact match (bare id, or canonical "provider/id") across
+	// every known model, in case the reference didn't parse as provider/id above.
+	const lower = trimmed.toLowerCase();
+	const exactMatches = availableModels.filter(
+		(m) => m.id.toLowerCase() === lower || `${m.provider}/${m.id}`.toLowerCase() === lower,
+	);
+	if (exactMatches.length === 1) {
+		return { model: exactMatches[0], error: undefined };
+	}
+	if (exactMatches.length > 1) {
+		return {
+			model: undefined,
+			error: `Model "${trimmed}" is ambiguous across providers (${exactMatches.map((m) => `${m.provider}/${m.id}`).join(", ")}). Use "provider/model-id" to disambiguate.`,
+		};
+	}
+
+	return {
+		model: undefined,
+		error: `Model "${trimmed}" not found. Use "provider/model-id" (see \`pi --list-models\`).`,
+	};
+}
 
 /**
  * Runs one persona turn to completion: sends `prompt` to `session`, renders
@@ -762,7 +832,6 @@ async function runForceConcludeSynthesis(
 		model,
 		tools: [],
 		resourceLoader,
-		modelRegistry: ctx.modelRegistry,
 		sessionManager: SessionManager.inMemory(ctx.cwd),
 	});
 
@@ -813,7 +882,7 @@ async function loadTurnSessions(
 			throw error;
 		}
 
-		const resolved = resolveCliModel({ cliModel: persona.model, modelRegistry: ctx.modelRegistry });
+		const resolved = resolvePersonaModel(persona.model, ctx.modelRegistry);
 		if (resolved.error) {
 			ctx.ui.notify(`Persona "${persona.name}": ${resolved.error}`, "error");
 			return undefined;
@@ -844,7 +913,6 @@ async function loadTurnSessions(
 			model: resolved.model,
 			tools,
 			resourceLoader,
-			modelRegistry: ctx.modelRegistry,
 			sessionManager: SessionManager.inMemory(ctx.cwd),
 		});
 
