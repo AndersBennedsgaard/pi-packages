@@ -6,7 +6,8 @@ Link: `.agents/prd/01-bash-tool-timeout-enforcement.md`
 
 Wrap the timeout-enforcement extension (#01) in this repository's existing package conventions so it's a properly packaged, installable, and discoverable pi package, consistent with how the existing `devils-advocate` package is set up in this repo.
 
-This includes giving the extension its own package manifest (name, description, `pi` manifest key pointing at its extension entrypoint, dev-only type-checking setup mirroring the existing package's `tsconfig.json`/`typecheck` script), and updating this repository's package listing/README so the new extension is discoverable alongside the existing one. Follow whatever this repo's current convention is at the time this issue is picked up (the monorepo/workspace refactor tracked separately in `.agents/issues/packages-registry-refactor` may or may not have landed yet — use the layout that's actually in place, not a stale assumption).
+This includes giving the extension its own package manifest (name, description, `pi` manifest key pointing at its extension entrypoint, dev-only type-checking setup mirroring the existing package's `tsconfig.json`/`typecheck` script), and updating this repository's package listing/README so the new extension is discoverable alongside the existing one.
+Follow whatever this repo's current convention is at the time this issue is picked up (the monorepo/workspace refactor tracked separately in `.agents/issues/packages-registry-refactor` may or may not have landed yet — use the layout that's actually in place, not a stale assumption).
 
 No behavioral changes to the extension itself in this slice — purely packaging, manifest, and documentation.
 

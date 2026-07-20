@@ -28,48 +28,60 @@
  */
 
 import * as path from "node:path";
-import { CONFIG_DIR_NAME, type ExtensionAPI, getAgentDir, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import {
+  CONFIG_DIR_NAME,
+  type ExtensionAPI,
+  getAgentDir,
+  isToolCallEventType,
+} from "@earendil-works/pi-coding-agent";
 import { CONFIG_FILE_NAME, loadConfigFileInput } from "./config-files.ts";
-import { absentConfigFile, applyTimeoutPolicy, resolveTimeoutPolicy, type TimeoutPolicy } from "./policy.ts";
+import {
+  absentConfigFile,
+  applyTimeoutPolicy,
+  resolveTimeoutPolicy,
+  type TimeoutPolicy,
+} from "./policy.ts";
 
 /** Path to the global (per-user) config file, in the pi agent config directory. */
 export function getGlobalConfigPath(): string {
-	return path.join(getAgentDir(), CONFIG_FILE_NAME);
+  return path.join(getAgentDir(), CONFIG_FILE_NAME);
 }
 
 /** Path to the project-local config file, honored only for trusted projects. */
 export function getProjectConfigPath(cwd: string): string {
-	return path.join(cwd, CONFIG_DIR_NAME, CONFIG_FILE_NAME);
+  return path.join(cwd, CONFIG_DIR_NAME, CONFIG_FILE_NAME);
 }
 
 export default function (pi: ExtensionAPI) {
-	// Cached once per session at `session_start`; re-read naturally on
-	// `/reload` (which re-emits `session_start`) rather than on every call.
-	let policy: TimeoutPolicy | undefined;
+  // Cached once per session at `session_start`; re-read naturally on
+  // `/reload` (which re-emits `session_start`) rather than on every call.
+  let policy: TimeoutPolicy | undefined;
 
-	pi.on("session_start", async (_event, ctx) => {
-		const globalInput = loadConfigFileInput(getGlobalConfigPath());
-		// Project config is only honored for trusted projects, mirroring how
-		// pi gates other project-local resources/extensions on trust.
-		const projectInput = ctx.isProjectTrusted() ? loadConfigFileInput(getProjectConfigPath(ctx.cwd)) : absentConfigFile();
+  pi.on("session_start", async (_event, ctx) => {
+    const globalInput = loadConfigFileInput(getGlobalConfigPath());
+    // Project config is only honored for trusted projects, mirroring how
+    // pi gates other project-local resources/extensions on trust.
+    const projectInput = ctx.isProjectTrusted()
+      ? loadConfigFileInput(getProjectConfigPath(ctx.cwd))
+      : absentConfigFile();
 
-		const resolved = resolveTimeoutPolicy(globalInput, projectInput);
-		policy = resolved.policy;
+    const resolved = resolveTimeoutPolicy(globalInput, projectInput);
+    policy = resolved.policy;
 
-		for (const warning of resolved.warnings) {
-			ctx.ui.notify(`bash-timeout: ${warning}`, "warning");
-		}
-	});
+    for (const warning of resolved.warnings) {
+      ctx.ui.notify(`bash-timeout: ${warning}`, "warning");
+    }
+  });
 
-	pi.on("tool_call", async (event, ctx) => {
-		if (!isToolCallEventType("bash", event)) return;
-		// Defensive: `session_start` always runs before any `tool_call` in
-		// practice, but never leave a bash call unbounded if it somehow didn't.
-		if (!policy) return;
+  pi.on("tool_call", async (event, ctx) => {
+    if (!isToolCallEventType("bash", event)) return;
+    // Defensive: `session_start` always runs before any `tool_call` in
+    // practice, but never leave a bash call unbounded if it somehow didn't.
+    if (!policy) return;
 
-		const result = applyTimeoutPolicy(event.input, policy);
-		if (result.notification) {
-			ctx.ui.notify(`bash-timeout: ${result.notification}`, "info");
-		}
-	});
+    const result = applyTimeoutPolicy(event.input, policy);
+    if (result.notification) {
+      ctx.ui.notify(`bash-timeout: ${result.notification}`, "info");
+    }
+  });
 }

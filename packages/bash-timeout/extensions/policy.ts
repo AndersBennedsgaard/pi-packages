@@ -14,10 +14,10 @@
 
 /** The resolved, effective timeout policy for the session. All units are seconds, matching pi's own built-in `bash` tool's `timeout` parameter. */
 export interface TimeoutPolicy {
-	/** Applied when the model omits `timeout` on a bash `tool_call`. Always resolves to a positive, finite number — this cannot be disabled. */
-	defaultTimeoutSeconds: number;
-	/** Hard cap on an explicit `timeout`. `null` means clamping is disabled entirely, no matter how high the requested timeout is. */
-	maxTimeoutSeconds: number | null;
+  /** Applied when the model omits `timeout` on a bash `tool_call`. Always resolves to a positive, finite number — this cannot be disabled. */
+  defaultTimeoutSeconds: number;
+  /** Hard cap on an explicit `timeout`. `null` means clamping is disabled entirely, no matter how high the requested timeout is. */
+  maxTimeoutSeconds: number | null;
 }
 
 /**
@@ -27,43 +27,43 @@ export interface TimeoutPolicy {
  * three shapes before calling `resolveTimeoutPolicy`.
  */
 export type ConfigFileInput =
-	| { status: "absent" }
-	| { status: "invalid"; reason: string }
-	| { status: "parsed"; value: unknown };
+  | { status: "absent" }
+  | { status: "invalid"; reason: string }
+  | { status: "parsed"; value: unknown };
 
 export function absentConfigFile(): ConfigFileInput {
-	return { status: "absent" };
+  return { status: "absent" };
 }
 
 export function invalidConfigFile(reason: string): ConfigFileInput {
-	return { status: "invalid", reason };
+  return { status: "invalid", reason };
 }
 
 export function parsedConfigFile(value: unknown): ConfigFileInput {
-	return { status: "parsed", value };
+  return { status: "parsed", value };
 }
 
 /** Built-in hardcoded fallback, used for any key neither the global nor the project config file sets. */
 export const BUILTIN_FALLBACK_POLICY: TimeoutPolicy = {
-	defaultTimeoutSeconds: 120,
-	maxTimeoutSeconds: 600,
+  defaultTimeoutSeconds: 120,
+  maxTimeoutSeconds: 600,
 };
 
 export interface ResolvedPolicy {
-	policy: TimeoutPolicy;
-	/** One-line, user-facing warnings accumulated during resolution (invalid config file, default clamped down to max). Empty when nothing needs surfacing. */
-	warnings: string[];
+  policy: TimeoutPolicy;
+  /** One-line, user-facing warnings accumulated during resolution (invalid config file, default clamped down to max). Empty when nothing needs surfacing. */
+  warnings: string[];
 }
 
 /** The subset of `TimeoutPolicy` keys one config file may set; a key can be entirely absent (inherit from the next source down). */
 interface PartialFileConfig {
-	defaultTimeoutSeconds?: number;
-	maxTimeoutSeconds?: number | null;
+  defaultTimeoutSeconds?: number;
+  maxTimeoutSeconds?: number | null;
 }
 
 interface FileResolution {
-	config: PartialFileConfig;
-	warning: string | undefined;
+  config: PartialFileConfig;
+  warning: string | undefined;
 }
 
 /**
@@ -72,50 +72,59 @@ interface FileResolution {
  * file (returns `config: undefined`), not just the offending one.
  * `maxTimeoutSeconds: null` is a valid value, never an error.
  */
-function validateFileConfig(value: unknown, label: string): { config: PartialFileConfig | undefined; warning?: string } {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		return { config: undefined, warning: `${label}: expected a JSON object at the top level; ignoring this config file.` };
-	}
+function validateFileConfig(
+  value: unknown,
+  label: string,
+): { config: PartialFileConfig | undefined; warning?: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {
+      config: undefined,
+      warning: `${label}: expected a JSON object at the top level; ignoring this config file.`,
+    };
+  }
 
-	const obj = value as Record<string, unknown>;
-	const config: PartialFileConfig = {};
+  const obj = value as Record<string, unknown>;
+  const config: PartialFileConfig = {};
 
-	if ("defaultTimeoutSeconds" in obj) {
-		const raw = obj.defaultTimeoutSeconds;
-		if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
-			return {
-				config: undefined,
-				warning: `${label}: "defaultTimeoutSeconds" must be a positive, finite number (got ${JSON.stringify(raw)}); ignoring this config file.`,
-			};
-		}
-		config.defaultTimeoutSeconds = raw;
-	}
+  if ("defaultTimeoutSeconds" in obj) {
+    const raw = obj.defaultTimeoutSeconds;
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
+      return {
+        config: undefined,
+        warning: `${label}: "defaultTimeoutSeconds" must be a positive, finite number (got ${JSON.stringify(raw)}); ignoring this config file.`,
+      };
+    }
+    config.defaultTimeoutSeconds = raw;
+  }
 
-	if ("maxTimeoutSeconds" in obj) {
-		const raw = obj.maxTimeoutSeconds;
-		if (raw === null) {
-			config.maxTimeoutSeconds = null;
-		} else if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
-			return {
-				config: undefined,
-				warning: `${label}: "maxTimeoutSeconds" must be a positive, finite number or null (got ${JSON.stringify(raw)}); ignoring this config file.`,
-			};
-		} else {
-			config.maxTimeoutSeconds = raw;
-		}
-	}
+  if ("maxTimeoutSeconds" in obj) {
+    const raw = obj.maxTimeoutSeconds;
+    if (raw === null) {
+      config.maxTimeoutSeconds = null;
+    } else if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
+      return {
+        config: undefined,
+        warning: `${label}: "maxTimeoutSeconds" must be a positive, finite number or null (got ${JSON.stringify(raw)}); ignoring this config file.`,
+      };
+    } else {
+      config.maxTimeoutSeconds = raw;
+    }
+  }
 
-	return { config };
+  return { config };
 }
 
 /** Resolves one `ConfigFileInput` (absent / invalid / parsed) down to its valid-or-empty `PartialFileConfig` plus an optional warning. */
 function resolveFile(input: ConfigFileInput, label: string): FileResolution {
-	if (input.status === "absent") return { config: {}, warning: undefined };
-	if (input.status === "invalid") {
-		return { config: {}, warning: `${label}: ${input.reason}; ignoring this config file.` };
-	}
-	const { config, warning } = validateFileConfig(input.value, label);
-	return { config: config ?? {}, warning };
+  if (input.status === "absent") return { config: {}, warning: undefined };
+  if (input.status === "invalid") {
+    return {
+      config: {},
+      warning: `${label}: ${input.reason}; ignoring this config file.`,
+    };
+  }
+  const { config, warning } = validateFileConfig(input.value, label);
+  return { config: config ?? {}, warning };
 }
 
 /**
@@ -124,52 +133,60 @@ function resolveFile(input: ConfigFileInput, label: string): FileResolution {
  * earlier: built-in fallback -> global file -> project file. Also applies
  * the final default-exceeds-max sanity clamp. See module doc for full rules.
  */
-export function resolveTimeoutPolicy(globalFile: ConfigFileInput, projectFile: ConfigFileInput): ResolvedPolicy {
-	const warnings: string[] = [];
+export function resolveTimeoutPolicy(
+  globalFile: ConfigFileInput,
+  projectFile: ConfigFileInput,
+): ResolvedPolicy {
+  const warnings: string[] = [];
 
-	const global = resolveFile(globalFile, "Global bash-timeout config");
-	if (global.warning) warnings.push(global.warning);
+  const global = resolveFile(globalFile, "Global bash-timeout config");
+  if (global.warning) warnings.push(global.warning);
 
-	const project = resolveFile(projectFile, "Project bash-timeout config");
-	if (project.warning) warnings.push(project.warning);
+  const project = resolveFile(projectFile, "Project bash-timeout config");
+  if (project.warning) warnings.push(project.warning);
 
-	const policy: TimeoutPolicy = {
-		defaultTimeoutSeconds:
-			project.config.defaultTimeoutSeconds ?? global.config.defaultTimeoutSeconds ?? BUILTIN_FALLBACK_POLICY.defaultTimeoutSeconds,
-		// `??` can't be used here: an explicit `maxTimeoutSeconds: null` (valid,
-		// disables clamping) must be distinguished from "this file didn't set
-		// this key" (`undefined`, inherit from the next source down) -- `??`
-		// treats both as nullish and would wrongly fall through past an
-		// explicit `null`.
-		maxTimeoutSeconds:
-			project.config.maxTimeoutSeconds !== undefined
-				? project.config.maxTimeoutSeconds
-				: global.config.maxTimeoutSeconds !== undefined
-					? global.config.maxTimeoutSeconds
-					: BUILTIN_FALLBACK_POLICY.maxTimeoutSeconds,
-	};
+  const policy: TimeoutPolicy = {
+    defaultTimeoutSeconds:
+      project.config.defaultTimeoutSeconds ??
+      global.config.defaultTimeoutSeconds ??
+      BUILTIN_FALLBACK_POLICY.defaultTimeoutSeconds,
+    // `??` can't be used here: an explicit `maxTimeoutSeconds: null` (valid,
+    // disables clamping) must be distinguished from "this file didn't set
+    // this key" (`undefined`, inherit from the next source down) -- `??`
+    // treats both as nullish and would wrongly fall through past an
+    // explicit `null`.
+    maxTimeoutSeconds:
+      project.config.maxTimeoutSeconds !== undefined
+        ? project.config.maxTimeoutSeconds
+        : global.config.maxTimeoutSeconds !== undefined
+          ? global.config.maxTimeoutSeconds
+          : BUILTIN_FALLBACK_POLICY.maxTimeoutSeconds,
+  };
 
-	if (policy.maxTimeoutSeconds !== null && policy.defaultTimeoutSeconds > policy.maxTimeoutSeconds) {
-		warnings.push(
-			`Resolved defaultTimeoutSeconds (${policy.defaultTimeoutSeconds}) exceeds resolved maxTimeoutSeconds (${policy.maxTimeoutSeconds}); clamping the default down to the max.`,
-		);
-		policy.defaultTimeoutSeconds = policy.maxTimeoutSeconds;
-	}
+  if (
+    policy.maxTimeoutSeconds !== null &&
+    policy.defaultTimeoutSeconds > policy.maxTimeoutSeconds
+  ) {
+    warnings.push(
+      `Resolved defaultTimeoutSeconds (${policy.defaultTimeoutSeconds}) exceeds resolved maxTimeoutSeconds (${policy.maxTimeoutSeconds}); clamping the default down to the max.`,
+    );
+    policy.defaultTimeoutSeconds = policy.maxTimeoutSeconds;
+  }
 
-	return { policy, warnings };
+  return { policy, warnings };
 }
 
 /** The subset of pi's built-in `bash` tool input this extension cares about (`command` is passed through untouched). */
 export interface BashToolInput {
-	command: string;
-	timeout?: number;
+  command: string;
+  timeout?: number;
 }
 
 export interface ApplyPolicyResult {
-	/** True if `input.timeout` was mutated (filled in with the default, or clamped down to the max). */
-	mutated: boolean;
-	/** Set only when the change should be surfaced to the user: an explicit, over-max timeout being clamped down overrides model intent. Never set for the silent default-fill-in case. */
-	notification?: string;
+  /** True if `input.timeout` was mutated (filled in with the default, or clamped down to the max). */
+  mutated: boolean;
+  /** Set only when the change should be surfaced to the user: an explicit, over-max timeout being clamped down overrides model intent. Never set for the silent default-fill-in case. */
+  notification?: string;
 }
 
 /**
@@ -186,24 +203,30 @@ export interface ApplyPolicyResult {
  *   4. `policy.maxTimeoutSeconds === null` -> case 2 never triggers, no
  *      matter how high the requested timeout is.
  */
-export function applyTimeoutPolicy(input: BashToolInput, policy: TimeoutPolicy): ApplyPolicyResult {
-	if (input.timeout === undefined) {
-		input.timeout = policy.defaultTimeoutSeconds;
-		return { mutated: true };
-	}
+export function applyTimeoutPolicy(
+  input: BashToolInput,
+  policy: TimeoutPolicy,
+): ApplyPolicyResult {
+  if (input.timeout === undefined) {
+    input.timeout = policy.defaultTimeoutSeconds;
+    return { mutated: true };
+  }
 
-	if (!Number.isFinite(input.timeout) || input.timeout <= 0) {
-		return { mutated: false };
-	}
+  if (!Number.isFinite(input.timeout) || input.timeout <= 0) {
+    return { mutated: false };
+  }
 
-	if (policy.maxTimeoutSeconds !== null && input.timeout > policy.maxTimeoutSeconds) {
-		const requested = input.timeout;
-		input.timeout = policy.maxTimeoutSeconds;
-		return {
-			mutated: true,
-			notification: `bash timeout ${requested}s exceeds the configured maximum (${policy.maxTimeoutSeconds}s); clamped down to ${policy.maxTimeoutSeconds}s.`,
-		};
-	}
+  if (
+    policy.maxTimeoutSeconds !== null &&
+    input.timeout > policy.maxTimeoutSeconds
+  ) {
+    const requested = input.timeout;
+    input.timeout = policy.maxTimeoutSeconds;
+    return {
+      mutated: true,
+      notification: `bash timeout ${requested}s exceeds the configured maximum (${policy.maxTimeoutSeconds}s); clamped down to ${policy.maxTimeoutSeconds}s.`,
+    };
+  }
 
-	return { mutated: false };
+  return { mutated: false };
 }

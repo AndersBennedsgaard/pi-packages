@@ -6,7 +6,9 @@ Link: `.agents/prd/01-bash-tool-timeout-enforcement.md`
 
 Implement the extension end-to-end: a pure policy-resolution module plus the pi extension wiring that uses it to enforce timeouts on every `bash` tool call.
 
-**Policy resolution (deep, pure module):** given already-parsed (or absent/invalid-marked) global and project config inputs, resolve the effective policy: `{ defaultTimeoutSeconds, maxTimeoutSeconds }`, where `maxTimeoutSeconds` may be explicitly `null` (disabled — no clamp ever). Apply the rules from the PRD:
+**Policy resolution (deep, pure module):** given already-parsed (or absent/invalid-marked) global and project config inputs, resolve the effective policy: `{ defaultTimeoutSeconds, maxTimeoutSeconds }`, where `maxTimeoutSeconds` may be explicitly `null` (disabled — no clamp ever).
+Apply the rules from the PRD:
+
 - Missing file → its keys treated as absent, no warning.
 - File present but malformed/invalid (bad JSON, wrong type, out-of-range number, or `defaultTimeoutSeconds` explicitly `null`) → the entire file's keys are discarded (whole-file fallback), with a warning surfaced to the caller. `maxTimeoutSeconds: null` is valid, not an error.
 - Merge order per key, later overriding earlier: built-in hardcoded fallback defaults → global file → project file.
@@ -16,11 +18,17 @@ Implement the extension end-to-end: a pure policy-resolution module plus the pi 
 This module takes no dependency on the pi extension runtime or the filesystem — it operates on already-parsed inputs, so it can be fully unit tested in isolation.
 
 **Extension runtime wiring:** a pi extension that:
-- On `session_start`, reads the global config file (from the pi agent config directory) and, only if `ctx.isProjectTrusted()`, the project config file (from the project's pi config directory). Parses each independently, handling missing/malformed files as above, and feeds the results into the policy-resolution module. Caches the resolved policy (and any warnings) for the rest of the session; re-reads naturally on `/reload`.
+
+- On `session_start`, reads the global config file (from the pi agent config directory) and, only if `ctx.isProjectTrusted()`, the project config file (from the project's pi config directory).
+  Parses each independently, handling missing/malformed files as above, and feeds the results into the policy-resolution module.
+  Caches the resolved policy (and any warnings) for the rest of the session; re-reads naturally on `/reload`.
 - Surfaces warnings (invalid config file, default clamped down to max) once via the extension's UI notification mechanism.
-- Subscribes to `tool_call`, narrowed to the built-in `bash` tool. For each call:
-  1. `timeout` omitted → set it to the resolved `defaultTimeoutSeconds`. No notification (silent, common case).
-  2. `timeout` present, positive, and exceeds the resolved `maxTimeoutSeconds` (not disabled) → clamp it down to `maxTimeoutSeconds`. Show a one-line notification, since this overrides explicit model intent.
+- Subscribes to `tool_call`, narrowed to the built-in `bash` tool.
+  For each call:
+  1. `timeout` omitted → set it to the resolved `defaultTimeoutSeconds`.
+     No notification (silent, common case).
+  2. `timeout` present, positive, and exceeds the resolved `maxTimeoutSeconds` (not disabled) → clamp it down to `maxTimeoutSeconds`.
+     Show a one-line notification, since this overrides explicit model intent.
   3. `timeout` present but `<= 0` or non-finite → leave untouched; let pi's built-in `bash` tool's own validation reject it and surface the error to the model as normal.
   4. Resolved `maxTimeoutSeconds` is `null` → case 2 never triggers, no matter how high the requested timeout is.
 - Does not implement any custom `tool_result`/error handling for the timeout case — pi's built-in `bash` tool already produces a correct, well-formatted timeout error result on its own.

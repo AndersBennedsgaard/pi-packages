@@ -4,33 +4,18 @@ Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
-Give personas a way to end a discussion early, by consensus, once they
-believe it's reached a satisfying resolution — rather than always running
-to the fixed `maxRounds` cap from #02. Add a `propose_conclusion({ summary
-})` tool, available to every persona alongside `ask_user` (#06).
+Give personas a way to end a discussion early, by consensus, once they believe it's reached a satisfying resolution — rather than always running to the fixed `maxRounds` cap from #02.
+Add a `propose_conclusion({ summary })` tool, available to every persona alongside `ask_user` (#06).
 
-`propose_conclusion` is **not unilateral**. When any persona calls it, the
-orchestrator immediately (not at the next natural round boundary) gives
-every *other* persona in the panel one extra turn with an injected prompt
-along the lines of: "`<persona>` proposed concluding with: `<summary>` — do
-you agree, or is there more to discuss?" If every other persona also calls
-`propose_conclusion` in response (i.e. unanimous agreement), the discussion
-ends right there, even mid-round. If any of them instead continues the
-discussion normally (doesn't call `propose_conclusion`), the proposal lapses
-with no side effects, and round-robin resumes exactly where it left off
-(the persona whose turn was interrupted for the side-check does **not**
-lose or repeat their original turn incorrectly — get the round/turn
-bookkeeping right here).
+`propose_conclusion` is **not unilateral**.
+When any persona calls it, the orchestrator immediately (not at the next natural round boundary) gives every *other* persona in the panel one extra turn with an injected prompt along the lines of: "`<persona>` proposed concluding with: `<summary>` — do you agree, or is there more to discuss?"
+If every other persona also calls `propose_conclusion` in response (i.e. unanimous agreement), the discussion ends right there, even mid-round.
+If any of them instead continues the discussion normally (doesn't call `propose_conclusion`), the proposal lapses with no side effects, and round-robin resumes exactly where it left off (the persona whose turn was interrupted for the side-check does **not** lose or repeat their original turn incorrectly — get the round/turn bookkeeping right here).
 
-On successful consensus conclusion, write `resolution.md` in the discussion
-directory containing the agreed summary text (verbatim from the winning
-`propose_conclusion` call — no extra synthesis LLM call in this slice; that
-only happens in the force-conclude path added in #08). Update `state.json`'s
-`status` to `concluded`.
+On successful consensus conclusion, write `resolution.md` in the discussion directory containing the agreed summary text (verbatim from the winning `propose_conclusion` call — no extra synthesis LLM call in this slice; that only happens in the force-conclude path added in #08).
+Update `state.json`'s `status` to `concluded`.
 
-Update both starter persona files with self-contained guidance on when to
-call `propose_conclusion` (same self-contained-persona-prompt principle as
-`ask_user` in #06 — no orchestrator-injected boilerplate).
+Update both starter persona files with self-contained guidance on when to call `propose_conclusion` (same self-contained-persona-prompt principle as `ask_user` in #06 — no orchestrator-injected boilerplate).
 
 ## Acceptance criteria
 
@@ -45,4 +30,4 @@ call `propose_conclusion` (same self-contained-persona-prompt principle as
 
 ## Blocked by
 
-#04 - Discussion persistence: slug, `task.md`, `state.json`, `transcript.jsonl`, `transcript.md`
+## 04 - Discussion persistence: slug, `task.md`, `state.json`, `transcript.jsonl`, `transcript.md`

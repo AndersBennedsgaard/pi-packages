@@ -8,7 +8,12 @@
  */
 
 import * as fs from "node:fs";
-import { absentConfigFile, type ConfigFileInput, invalidConfigFile, parsedConfigFile } from "./policy.ts";
+import {
+  absentConfigFile,
+  type ConfigFileInput,
+  invalidConfigFile,
+  parsedConfigFile,
+} from "./policy.ts";
 
 /** Both the global (`<agentDir>/bash-timeout.config.json`) and project (`<cwd>/.pi/bash-timeout.config.json`) config files use this same filename. */
 export const CONFIG_FILE_NAME = "bash-timeout.config.json";
@@ -21,20 +26,24 @@ export const CONFIG_FILE_NAME = "bash-timeout.config.json";
  * `resolveTimeoutPolicy`).
  */
 export function loadConfigFileInput(filePath: string): ConfigFileInput {
-	if (!fs.existsSync(filePath)) {
-		return absentConfigFile();
-	}
+  if (!fs.existsSync(filePath)) {
+    return absentConfigFile();
+  }
 
-	let raw: string;
-	try {
-		raw = fs.readFileSync(filePath, "utf-8");
-	} catch (error) {
-		return invalidConfigFile(`Failed to read ${filePath}: ${(error as Error).message}`);
-	}
+  let raw: string;
+  try {
+    raw = fs.readFileSync(filePath, "utf-8");
+  } catch (error) {
+    return invalidConfigFile(
+      `Failed to read ${filePath}: ${(error as Error).message}`,
+    );
+  }
 
-	try {
-		return parsedConfigFile(JSON.parse(raw));
-	} catch (error) {
-		return invalidConfigFile(`Failed to parse ${filePath} as JSON: ${(error as Error).message}`);
-	}
+  try {
+    return parsedConfigFile(JSON.parse(raw));
+  } catch (error) {
+    return invalidConfigFile(
+      `Failed to parse ${filePath} as JSON: ${(error as Error).message}`,
+    );
+  }
 }

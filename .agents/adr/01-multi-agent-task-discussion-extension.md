@@ -6,18 +6,11 @@
 
 ## Context
 
-We want to give a vague or informal task description to two (or more) LLM
-"personas" — starting with a constructive engineer and a devil's advocate —
-and have them autonomously discuss it: surfacing ambiguities, missing
-requirements, and risks at both a detail and strategic level, without
-requiring the human to drive every turn. The personas must still be able to
-raise clarifying questions back to the human when a doubt can only be
-resolved by them, rather than guessing.
+We want to give a vague or informal task description to two (or more) LLM "personas" — starting with a constructive engineer and a devil's advocate — and have them autonomously discuss it: surfacing ambiguities, missing requirements, and risks at both a detail and strategic level, without requiring the human to drive every turn.
+The personas must still be able to raise clarifying questions back to the human when a doubt can only be resolved by them, rather than guessing.
 
-The target platform is `pi`, a minimal, aggressively extensible terminal
-coding agent. Pi deliberately ships without built-in sub-agent or
-multi-session orchestration features, expecting this kind of workflow to be
-built as an extension or via its SDK (`@earendil-works/pi-coding-agent`).
+The target platform is `pi`, a minimal, aggressively extensible terminal coding agent.
+Pi deliberately ships without built-in sub-agent or multi-session orchestration features, expecting this kind of workflow to be built as an extension or via its SDK (`@earendil-works/pi-coding-agent`).
 Pi already ships example patterns relevant here:
 
 - `examples/extensions/subagent/` — markdown-defined agent personas
@@ -29,16 +22,10 @@ Pi already ships example patterns relevant here:
 - `examples/extensions/handoff.ts` — generates a new focused prompt/session
   from existing conversation context.
 
-None of these examples solve the actual problem here: a standing,
-multi-party, resumable *conversation* between personas, with a defined
-protocol for when to keep talking, when to ask the human, and when to
-conclude. That orchestration logic has to be designed and built explicitly;
-persona definitions alone are not sufficient.
+None of these examples solve the actual problem here: a standing, multi-party, resumable *conversation* between personas, with a defined protocol for when to keep talking, when to ask the human, and when to conclude.
+That orchestration logic has to be designed and built explicitly; persona definitions alone are not sufficient.
 
-This ADR captures the full set of design decisions reached (via structured
-interview) for the initial (v1) implementation, and explicitly defers a
-number of related concerns (headless/background operation, moderator-driven
-turn-taking, richer UI) to future ADRs/iterations.
+This ADR captures the full set of design decisions reached (via structured interview) for the initial (v1) implementation, and explicitly defers a number of related concerns (headless/background operation, moderator-driven turn-taking, richer UI) to future ADRs/iterations.
 
 ## Decision Drivers
 
@@ -66,15 +53,10 @@ turn-taking, richer UI) to future ADRs/iterations.
 
 For the overall shape of the system:
 
-1. **Pure agent-definition approach** — just markdown persona files, no
-   custom orchestration code, relying on some existing pi mechanism to drive
-   turn-taking. Rejected implicitly: no such mechanism exists in pi; agent
-   files alone cannot define a stateful, resumable, multi-party loop.
-2. **Standalone bash/shell script** spawning `pi --mode json -p` or
-   `pi --mode rpc` per turn, with no custom Node process. Viable but
-   reimplements state/tool plumbing the SDK already provides, and makes
-   "ask the human a question" awkward across process boundaries (would
-   require sentinel-string parsing or file polling from a shell script).
+1. **Pure agent-definition approach** — just markdown persona files, no custom orchestration code, relying on some existing pi mechanism to drive turn-taking.
+   Rejected implicitly: no such mechanism exists in pi; agent files alone cannot define a stateful, resumable, multi-party loop.
+2. **Standalone bash/shell script** spawning `pi --mode json -p` or `pi --mode rpc` per turn, with no custom Node process.
+   Viable but reimplements state/tool plumbing the SDK already provides, and makes "ask the human a question" awkward across process boundaries (would require sentinel-string parsing or file polling from a shell script).
 3. **Pi extension using in-process SDK `AgentSession`s**, one per persona,
    with real custom tools (`ask_user`, `propose_conclusion`) mediating
    control flow, orchestrated by a UI-agnostic core module wrapped first by
@@ -85,13 +67,12 @@ For the overall shape of the system:
 
 ## Decision
 
-> We will build this as a **pi extension** using **in-process SDK
-> `AgentSession`s** (Option 3), with a UI-agnostic orchestration core and an
-> interactive, blocking/foreground command as the only wrapper for v1.
+> We will build this as a **pi extension** using **in-process SDK `AgentSession`s** (Option 3), with a UI-agnostic orchestration core and an interactive, blocking/foreground command as the only wrapper for v1.
 
 Specifically:
 
 ### Personas
+
 - Markdown files with YAML frontmatter, stored in a dedicated directory
   `.pi/discussion-personas/` (separate from generic subagent-delegation
   agents, since semantics differ).
@@ -99,16 +80,16 @@ Specifically:
   fallback — an agent-config error to omit it), `tools` (optional, defaults
   to read-only: `read, grep, find, ls`; personas may opt into more, e.g.
   `bash`, explicitly).
-- The markdown body is the full system prompt and must be **self-contained**,
-  including the persona's own explanation of when/how to use the
-  `ask_user`/`propose_conclusion` tools. The orchestrator does **not**
-  auto-inject any tool-usage boilerplate.
+- The markdown body is the full system prompt and must be **self-contained**, including the persona's own explanation of when/how to use the `ask_user`/`propose_conclusion` tools.
+  The orchestrator does **not** auto-inject any tool-usage boilerplate.
 - Starter personas: `engineer.md` (constructive, positive toward the task)
   and `devils-advocate.md` (critical but constructive, surfaces holes at
   every level).
 
 ### Panels & configuration
+
 - A single project-level config file, `.pi/discussions.config.json`:
+
   ```json
   {
     "personasDir": ".pi/discussion-personas",
@@ -122,30 +103,26 @@ Specifically:
     }
   }
   ```
+
 - `turnStrategy` is a config field validated against an enum that currently
   only accepts `"round-robin"`, leaving room to add `"moderator"` later
   without a schema break.
 - No user-level (`~/.pi/agent/...`) config layer for v1; project-only.
 
 ### Turn-taking
+
 - Strict round-robin over the panel's persona list, in config-defined order.
 - Each turn: the current persona's own `AgentSession` receives the running
   transcript as input; its reply and any tool calls are appended to the
   shared transcript.
 
 ### Control-flow contract (tools, not sentinel strings)
-- `ask_user({ question })` — in foreground/blocking mode, executes
-  synchronously inside the command handler via `ctx.ui.editor(...)`; the
-  answer is returned as the tool result and the same persona's turn
-  continues. This is a real tool call, not free text, and not a
-  cross-process signal.
-- `propose_conclusion({ summary })` — not unilateral. It triggers an
-  **immediate** side-check: every other persona in the panel gets one extra
-  turn with an injected prompt ("`<persona>` proposed concluding with:
-  `<summary>` — agree, or more to discuss?"). If all personas agree (each
-  calling `propose_conclusion` in turn), the discussion ends immediately
-  (even mid-round); otherwise round-robin resumes where it left off and the
-  proposal lapses.
+
+- `ask_user({ question })` — in foreground/blocking mode, executes synchronously inside the command handler via `ctx.ui.editor(...)`; the answer is returned as the tool result and the same persona's turn continues.
+  This is a real tool call, not free text, and not a cross-process signal.
+- `propose_conclusion({ summary })` — not unilateral.
+  It triggers an **immediate** side-check: every other persona in the panel gets one extra turn with an injected prompt ("`<persona>` proposed concluding with: `<summary>` — agree, or more to discuss?").
+  If all personas agree (each calling `propose_conclusion` in turn), the discussion ends immediately (even mid-round); otherwise round-robin resumes where it left off and the proposal lapses.
 - A turn with no tool call is treated as an implicit "continue."
 - Hitting `maxRounds` without conclusion triggers a **structured** escalation
   to the human — a `question.ts`-style options-list UI (not free text) with
@@ -158,6 +135,7 @@ Specifically:
     the round counter resets.
 
 ### Discussion state & identity
+
 - Each discussion lives under `.pi/discussions/<slug>/`:
   - `task.md` — frontmatter `panel`; body is the raw task text.
   - `state.json` — status (`running` / `awaiting_user` / `paused` /
@@ -169,9 +147,8 @@ Specifically:
     turn.
   - `resolution.md` — written only at conclusion (consensus handshake or
     force-conclude synthesis); not written for other end states.
-  - `.lock` — PID-based lock file; a run that can't acquire the lock for a
-    slug fails fast with a clear "already running as PID N" error. Stale
-    locks (dead PID) are auto-cleared on next attempt.
+  - `.lock` — PID-based lock file; a run that can't acquire the lock for a slug fails fast with a clear "already running as PID N" error.
+    Stale locks (dead PID) are auto-cleared on next attempt.
 - `slug` defaults to an auto-slugified prefix of the task text (with a
   numeric suffix on collision), with an explicit `--slug` override available.
 - Resuming a discussion is **never implicit** — it always requires an
@@ -180,32 +157,30 @@ Specifically:
   resuming possible.
 
 ### Command surface
-- `/discuss [--panel <name>] [--slug <name>] <task text>` — start a new
-  discussion. Omitting task text opens an editor pre-filled with a template
-  instead. Flags are parsed manually (small, fixed flag set; no CLI-parsing
-  dependency).
+
+- `/discuss [--panel <name>] [--slug <name>] <task text>` — start a new discussion.
+  Omitting task text opens an editor pre-filled with a template instead.
+  Flags are parsed manually (small, fixed flag set; no CLI-parsing dependency).
 - `/discuss --resume <slug>` — continue a previously paused/interrupted/
   errored discussion.
 - `/discussions` — lists known discussions (slug, panel, status, first line
   of `task.md`).
 
 ### Execution model
+
 - Personas run as **in-process SDK `AgentSession`s**, not subprocess `pi`
   invocations, so `ask_user`/`propose_conclusion` are genuine tool calls
   executing in the same process as the interactive TUI, with direct access
   to `ctx.ui`.
-- v1 is **foreground/blocking**: `/discuss` runs the full loop synchronously
-  in the current pi session. Live rendering during the run shows full
-  detail per turn — tool calls and final text, uncollapsed — reusing
-  rendering patterns from the `subagent` example's expanded view. The
-  underlying data model (`transcript.jsonl`) is kept independent of this
-  rendering choice so a collapsed/expanded toggle can be added later without
-  changing what's stored.
+- v1 is **foreground/blocking**: `/discuss` runs the full loop synchronously in the current pi session.
+  Live rendering during the run shows full detail per turn — tool calls and final text, uncollapsed — reusing rendering patterns from the `subagent` example's expanded view.
+  The underlying data model (`transcript.jsonl`) is kept independent of this rendering choice so a collapsed/expanded toggle can be added later without changing what's stored.
 - Standard pi abort (Escape/Ctrl+C) cancels only the in-flight turn (via the
   normal `AbortSignal` mechanism) and persists `status: "paused"`; resuming
   later is a normal `--resume`, no special-cased logic.
 
 ### Resilience
+
 - Transient turn failures (API errors, rate limits) get a small bounded
   retry (e.g. 2 attempts with backoff) before the discussion aborts with
   `status: "errored"` and persisted transcript, requiring a manual
@@ -213,61 +188,28 @@ Specifically:
 
 ## Rationale
 
-In-process SDK sessions (Option 3) were chosen over subprocess-per-turn
-(Option 4) primarily because of the `ask_user` requirement: subprocess `pi`
-invocations have no TUI to pop a question into, forcing either sentinel-
-string parsing of subprocess output (fragile, ambiguous with normal
-conversational text) or a separate file-polling signal path just to ask a
-question — machinery the SDK renders unnecessary. Real tool calls
-(`ask_user`, `propose_conclusion`) give the orchestrator a structured,
-schema-validated signal for control flow, reusing exactly the tool-calling
-infrastructure pi already provides, rather than inventing a parallel
-free-text protocol.
+In-process SDK sessions (Option 3) were chosen over subprocess-per-turn (Option 4) primarily because of the `ask_user` requirement: subprocess `pi` invocations have no TUI to pop a question into, forcing either sentinel- string parsing of subprocess output (fragile, ambiguous with normal conversational text) or a separate file-polling signal path just to ask a question — machinery the SDK renders unnecessary.
+Real tool calls (`ask_user`, `propose_conclusion`) give the orchestrator a structured, schema-validated signal for control flow, reusing exactly the tool-calling infrastructure pi already provides, rather than inventing a parallel free-text protocol.
 
-A bare shell script (Option 2) was rejected for the same underlying reason:
-whatever process model it used, it would still need to either shell out to
-`pi` per turn (recreating Option 4's problems) or reimplement session/tool
-management itself, which the SDK already does.
+A bare shell script (Option 2) was rejected for the same underlying reason: whatever process model it used, it would still need to either shell out to `pi` per turn (recreating Option 4's problems) or reimplement session/tool management itself, which the SDK already does.
 
-Foreground/blocking execution was chosen over a background/non-blocking
-mode specifically because the current priority is prompt tuning and
-discovering what the orchestrator/extension actually needs — this requires
-maximum visibility into every turn, which a background mode watched via a
-status line would obscure. The author already has tmux available for any
-"I need pi for something else" need, making session-blocking an acceptable
-v1 tradeoff rather than a hard constraint to design around immediately.
+Foreground/blocking execution was chosen over a background/non-blocking mode specifically because the current priority is prompt tuning and discovering what the orchestrator/extension actually needs — this requires maximum visibility into every turn, which a background mode watched via a status line would obscure.
+The author already has tmux available for any "I need pi for something else" need, making session-blocking an acceptable v1 tradeoff rather than a hard constraint to design around immediately.
 
-Requiring an explicit `model` per persona (no fallback to the active
-session's model) was chosen because it makes persona behavior reproducible
-independent of whatever model the human happens to be chatting with
-elsewhere, and because tuning a prompt against a single fixed model is
-easier than tuning against a moving target.
+Requiring an explicit `model` per persona (no fallback to the active session's model) was chosen because it makes persona behavior reproducible independent of whatever model the human happens to be chatting with elsewhere, and because tuning a prompt against a single fixed model is easier than tuning against a moving target.
 
-Structured, tool-based control flow (`ask_user`, `propose_conclusion`) was
-chosen over sentinel strings or full structured-output envelopes because it
-is both more reliable than regex/text parsing and less constraining than
-forcing every conversational turn through a rigid schema — personas can
-converse in free text and only invoke a tool when they actually need to
-signal something structurally significant.
+Structured, tool-based control flow (`ask_user`, `propose_conclusion`) was chosen over sentinel strings or full structured-output envelopes because it is both more reliable than regex/text parsing and less constraining than forcing every conversational turn through a rigid schema — personas can converse in free text and only invoke a tool when they actually need to signal something structurally significant.
 
-The `propose_conclusion` handshake resolves immediately (rather than
-waiting for a natural end-of-round boundary) to avoid wasted turns from
-personas with nothing left to add, and to generalize cleanly to panels with
-more than two personas, where "wait for the round to end" and "wait for the
-next persona in line" are not equivalent to "everyone agrees."
+The `propose_conclusion` handshake resolves immediately (rather than waiting for a natural end-of-round boundary) to avoid wasted turns from personas with nothing left to add, and to generalize cleanly to panels with more than two personas, where "wait for the round to end" and "wait for the next persona in line" are not equivalent to "everyone agrees."
 
-Persisting state after every turn (independent of whether the loop is
-currently blocking) was chosen so that pauses, errors, and aborts are all
-naturally representable as one mechanism (persisted `state.json` +
-`--resume`) rather than requiring separate recovery paths per failure mode.
+Persisting state after every turn (independent of whether the loop is currently blocking) was chosen so that pauses, errors, and aborts are all naturally representable as one mechanism (persisted `state.json` + `--resume`) rather than requiring separate recovery paths per failure mode.
 
 ## Consequences
 
 ### Positive
 
-- Adding a new persona is purely additive: drop a new `.md` file into
-  `.pi/discussion-personas/`, reference it from a panel in
-  `discussions.config.json`. No code changes.
+- Adding a new persona is purely additive: drop a new `.md` file into `.pi/discussion-personas/`, reference it from a panel in `discussions.config.json`.
+  No code changes.
 - `ask_user` and `propose_conclusion` are real, schema-validated tool calls,
   which is more robust than any text-sentinel approach and directly reuses
   pi's existing tool-calling and TUI primitives (`ctx.ui.editor`,
@@ -361,12 +303,10 @@ naturally representable as one mechanism (persisted `state.json` +
 
 ## Further Notes
 
-This ADR is the output of a structured design interview (`grill-me` skill)
-covering 27 sequential decision points, walking from top-level execution
-model down to error handling and abort semantics. Proposed file/directory
-layout for the v1 implementation:
+This ADR is the output of a structured design interview (`grill-me` skill) covering 27 sequential decision points, walking from top-level execution model down to error handling and abort semantics.
+Proposed file/directory layout for the v1 implementation:
 
-```
+```text
 .pi/extensions/devils-advocate/
   index.ts                 # registers /discuss, /discussions commands
   orchestrator.ts           # UI-agnostic core loop (panels, turns, tools, persistence)
@@ -388,5 +328,4 @@ layout for the v1 implementation:
   .lock
 ```
 
-Implementation is expected to follow as a separate change once this ADR is
-reviewed.
+Implementation is expected to follow as a separate change once this ADR is reviewed.

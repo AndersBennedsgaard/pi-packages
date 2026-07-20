@@ -6,7 +6,9 @@ Link: `.agents/adr/02-generic-pi-packages-registry.md`
 
 Set up the repository root as a bun-workspaces monorepo that will host `packages/<name>/` pi packages, while simultaneously serving as an aggregate pi package itself (so `git:` installs of the whole repo still resolve to something useful, per ADR 02).
 
-Create a root `package.json` that is `private: true`, declares `"workspaces": ["packages/*"]`, holds shared `devDependencies` (`typescript`), and carries an aggregate `"pi"` manifest globbing every package's conventional resource directories (`packages/*/extensions`, `packages/*/skills`, `packages/*/prompts`, `packages/*/themes`). Add `"keywords": ["pi-package"]` to the root manifest too. Add a root script (e.g. `typecheck`) that fans out to every workspace package's own `typecheck` script.
+Create a root `package.json` that is `private: true`, declares `"workspaces": ["packages/*"]`, holds shared `devDependencies` (`typescript`), and carries an aggregate `"pi"` manifest globbing every package's conventional resource directories (`packages/*/extensions`, `packages/*/skills`, `packages/*/prompts`, `packages/*/themes`).
+Add `"keywords": ["pi-package"]` to the root manifest too.
+Add a root script (e.g. `typecheck`) that fans out to every workspace package's own `typecheck` script.
 
 Update `.gitignore` as needed for the workspace-level `node_modules` and `bun.lock` (single root lockfile, no per-package lockfiles per ADR 02).
 

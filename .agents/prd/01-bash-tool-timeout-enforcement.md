@@ -4,31 +4,20 @@ Labels: ready-for-agent
 
 ## Problem Statement
 
-When using pi, some `bash` tool calls hang indefinitely and block the whole
-session: an accidental `tail -f`, a long-running dev server started with
-`uv run server.py`, a runaway `find /`, or similar. pi's built-in `bash`
-tool already accepts an optional per-call `timeout` (in seconds), but the
-LLM frequently omits it, so there is no safety net against these hangs by
-default. There is currently no way to enforce a default or maximum timeout
-across all bash calls without the user manually reminding the model to set
-one every time.
+When using pi, some `bash` tool calls hang indefinitely and block the whole session: an accidental `tail -f`, a long-running dev server started with `uv run server.py`, a runaway `find /`, or similar. pi's built-in `bash` tool already accepts an optional per-call `timeout` (in seconds), but the LLM frequently omits it, so there is no safety net against these hangs by default.
+There is currently no way to enforce a default or maximum timeout across all bash calls without the user manually reminding the model to set one every time.
 
 ## Solution
 
-A pi extension intercepts every `bash` tool call before execution and
-enforces a timeout policy:
+A pi extension intercepts every `bash` tool call before execution and enforces a timeout policy:
 
 - If the model didn't specify a `timeout`, one is filled in automatically.
 - If the model specified a `timeout` that's unreasonably high, it's clamped
   down to a configured maximum (unless the user has explicitly disabled
   clamping).
 
-The policy (default timeout, maximum timeout) is configurable per-user
-(global) and per-project, so different projects (e.g. ones that
-legitimately need longer-running commands) can tune it without editing the
-extension itself. The extension requires no core changes to pi — it's
-implemented entirely through pi's existing extension API (the `tool_call`
-event, which allows mutating tool input before execution).
+The policy (default timeout, maximum timeout) is configurable per-user (global) and per-project, so different projects (e.g. ones that legitimately need longer-running commands) can tune it without editing the extension itself.
+The extension requires no core changes to pi — it's implemented entirely through pi's existing extension API (the `tool_call` event, which allows mutating tool input before execution).
 
 ## User Stories
 
@@ -96,19 +85,13 @@ event, which allows mutating tool input before execution).
 
 ## Implementation Decisions
 
-- **Mechanism:** Implemented purely via pi's extension API — no pi core
-  changes. Subscribes to the `tool_call` event and narrows to the built-in
-  `bash` tool (via `isToolCallEventType`). `event.input` is mutated in
-  place to fill in or clamp the `timeout` field before the tool executes.
-  No need to override/wrap the `bash` tool itself: pi's built-in bash tool
-  already surfaces a clear, correctly-formatted error result to the model
-  when a command times out, so the extension does not need custom
-  `tool_result` handling for the timeout case.
+- **Mechanism:** Implemented purely via pi's extension API — no pi core changes.
+  Subscribes to the `tool_call` event and narrows to the built-in `bash` tool (via `isToolCallEventType`).
+  `event.input` is mutated in place to fill in or clamp the `timeout` field before the tool executes.
+  No need to override/wrap the `bash` tool itself: pi's built-in bash tool already surfaces a clear, correctly-formatted error result to the model when a command times out, so the extension does not need custom `tool_result` handling for the timeout case.
 
-- **Units:** All configuration values are expressed in **seconds**, to
-  exactly match the unit pi's built-in `bash` tool itself uses for its
-  `timeout` parameter. This avoids any conversion step or mismatch between
-  what the model requests and what the config expresses.
+- **Units:** All configuration values are expressed in **seconds**, to exactly match the unit pi's built-in `bash` tool itself uses for its `timeout` parameter.
+  This avoids any conversion step or mismatch between what the model requests and what the config expresses.
 
 - **Configuration surface:** Pi's own `settings.json` is a closed/typed
   schema with no room for arbitrary extension-owned keys, so this
@@ -122,12 +105,10 @@ event, which allows mutating tool input before execution).
 
 - **Config schema (both files use the same shape):**
   - `defaultTimeoutSeconds` — applied when the model omits `timeout`.
-    Must resolve to a positive, finite number. Cannot be disabled/opted
-    out of.
+    Must resolve to a positive, finite number.
+    Cannot be disabled/opted out of.
   - `maxTimeoutSeconds` — hard cap on an explicitly-requested `timeout`.
-    May be a positive finite number, or the JSON literal `null` to
-    explicitly disable clamping entirely (no cap, however high the
-    model's request).
+    May be a positive finite number, or the JSON literal `null` to explicitly disable clamping entirely (no cap, however high the model's request).
 
 - **Per-file validation and fallback:** For each file (global, project)
   independently:
@@ -141,13 +122,8 @@ event, which allows mutating tool input before execution).
     resolution proceeds as if that file didn't exist. `maxTimeoutSeconds`
     explicitly set to `null` is a valid value, not an error.
 
-- **Cross-file and fallback merge order:** Built-in hardcoded fallback
-  defaults, then the (valid-or-empty) global file, then the
-  (valid-or-empty) project file, merged per-key with later sources
-  overriding earlier ones for any key they define:
-  `{ ...builtinFallbacks, ...globalFile, ...projectFile }`. A project file
-  that only sets one of the two keys still inherits the other from the
-  global file (or the built-in fallback).
+- **Cross-file and fallback merge order:** Built-in hardcoded fallback defaults, then the (valid-or-empty) global file, then the (valid-or-empty) project file, merged per-key with later sources overriding earlier ones for any key they define: `{ ...builtinFallbacks, ...globalFile, ...projectFile }`.
+  A project file that only sets one of the two keys still inherits the other from the global file (or the built-in fallback).
 
 - **Final sanity pass on the merged result:** After merging, if the
   resolved `defaultTimeoutSeconds` exceeds the resolved
@@ -155,37 +131,22 @@ event, which allows mutating tool input before execution).
   effective default is clamped down to the max, with a warning.
 
 - **Runtime behavior per `bash` `tool_call` event:**
-  1. `timeout` omitted on the call → set it to the resolved
-     `defaultTimeoutSeconds`. No user-facing notification (silent, common
-     case).
-  2. `timeout` present and positive, and exceeds the resolved
-     `maxTimeoutSeconds` (which is not disabled) → clamp it down to
-     `maxTimeoutSeconds`. Show a one-line user notification, since this
-     overrides explicit model intent.
-  3. `timeout` present but invalid per pi's own bash tool rules (`<= 0`,
-     non-finite) → leave untouched. This is intentionally left for pi's
-     built-in `bash` tool validation to reject with its normal error,
-     surfaced back to the model as a normal tool failure.
+  1. `timeout` omitted on the call → set it to the resolved `defaultTimeoutSeconds`.
+     No user-facing notification (silent, common case).
+  2. `timeout` present and positive, and exceeds the resolved `maxTimeoutSeconds` (which is not disabled) → clamp it down to `maxTimeoutSeconds`.
+     Show a one-line user notification, since this overrides explicit model intent.
+  3. `timeout` present but invalid per pi's own bash tool rules (`<= 0`, non-finite) → leave untouched.
+     This is intentionally left for pi's built-in `bash` tool validation to reject with its normal error, surfaced back to the model as a normal tool failure.
   4. Resolved `maxTimeoutSeconds` is `null` (disabled) → case 2 never
      triggers, regardless of how high the requested `timeout` is.
 
-- **Config load timing:** Config files are read once per session (at
-  session start), not on every tool call, and cached in memory for the
-  rest of the session. This matches pi's own stated behavior for trust
-  decisions and config (no automatic mid-session reload); a natural
-  re-read happens whenever the extension itself is hot-reloaded via
-  `/reload`.
+- **Config load timing:** Config files are read once per session (at session start), not on every tool call, and cached in memory for the rest of the session.
+  This matches pi's own stated behavior for trust decisions and config (no automatic mid-session reload); a natural re-read happens whenever the extension itself is hot-reloaded via `/reload`.
 
 ## Testing Decisions
 
-- Focus tests on the extension's **config resolution logic** as a deep,
-  pure module: given a set of (possibly absent/malformed) global and
-  project file contents, assert the final resolved
-  `{ defaultTimeoutSeconds, maxTimeoutSeconds }` pair, independent of the
-  pi extension runtime. This is the highest-value, most easily isolated
-  piece of behavior and covers the bulk of the user stories above
-  (absent files, malformed files, per-key merge precedence, `null`
-  handling, default-exceeds-max clamping).
+- Focus tests on the extension's **config resolution logic** as a deep, pure module: given a set of (possibly absent/malformed) global and project file contents, assert the final resolved `{ defaultTimeoutSeconds, maxTimeoutSeconds }` pair, independent of the pi extension runtime.
+  This is the highest-value, most easily isolated piece of behavior and covers the bulk of the user stories above (absent files, malformed files, per-key merge precedence, `null` handling, default-exceeds-max clamping).
 - Also test the **per-call mutation logic** in isolation: given a resolved
   policy and a simulated bash `tool_call` input (`timeout` omitted,
   valid, invalid, or over-max), assert the resulting mutated input and
@@ -208,10 +169,8 @@ event, which allows mutating tool input before execution).
   (only `maxTimeoutSeconds` can be disabled).
 - Any custom `tool_result`/error-message handling for the timeout case —
   pi's built-in `bash` tool already produces a correct result.
-- Enforcing timeouts on any tool other than the built-in `bash` tool
-  (e.g. custom/MCP tools without their own `timeout` parameter). A more
-  general wrap-any-tool-with-`AbortSignal` approach was discussed as a
-  possible future direction but is not part of this PRD.
+- Enforcing timeouts on any tool other than the built-in `bash` tool (e.g. custom/MCP tools without their own `timeout` parameter).
+  A more general wrap-any-tool-with-`AbortSignal` approach was discussed as a possible future direction but is not part of this PRD.
 - A global on/off kill-switch for the entire extension beyond the
   `maxTimeoutSeconds: null` clamp-disable — if a user wants no enforcement
   at all, disabling/removing the extension is the mechanism.

@@ -4,32 +4,14 @@ Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
-Handle the two remaining ways a discussion can be interrupted
-involuntarily, both resolved through the same `--resume` mechanism from #09
-rather than bespoke recovery paths.
+Handle the two remaining ways a discussion can be interrupted involuntarily, both resolved through the same `--resume` mechanism from #09 rather than bespoke recovery paths.
 
-**Abort (human-initiated):** pi's standard abort gesture (Escape/Ctrl+C)
-during a blocking `/discuss` run should cancel only the currently in-flight
-persona turn (via the normal `AbortSignal` mechanism already used elsewhere
-in pi, not a special-cased interrupt handler), persist `state.json`'s
-`status` as `paused` at exactly the point execution stopped (so the next
-`--resume` continues from the correct next turn, not from some
-approximated/rewound point), release the `.lock` file cleanly, and return
-control to the editor without a stack trace or unhandled-rejection noise.
+**Abort (human-initiated):** pi's standard abort gesture (Escape/Ctrl+C) during a blocking `/discuss` run should cancel only the currently in-flight persona turn (via the normal `AbortSignal` mechanism already used elsewhere in pi, not a special-cased interrupt handler), persist `state.json`'s `status` as `paused` at exactly the point execution stopped (so the next `--resume` continues from the correct next turn, not from some approximated/rewound point), release the `.lock` file cleanly, and return control to the editor without a stack trace or unhandled-rejection noise.
 
-**Transient failures (system-initiated):** if a persona's turn fails due to
-a transient error (e.g. API error, rate limit) rather than a genuine
-config/logic problem, retry that turn a small bounded number of times (e.g.
-2 retries) with backoff before giving up. If retries are exhausted, persist
-`state.json`'s `status` as `errored` (including enough detail — e.g. the
-last error message — to be useful when inspected via `/discussions` or
-`transcript.md`), release the lock, and stop, again resumable later via
-`--resume` once whatever was wrong is fixed.
+**Transient failures (system-initiated):** if a persona's turn fails due to a transient error (e.g. API error, rate limit) rather than a genuine config/logic problem, retry that turn a small bounded number of times (e.g. 2 retries) with backoff before giving up.
+If retries are exhausted, persist `state.json`'s `status` as `errored` (including enough detail — e.g. the last error message — to be useful when inspected via `/discussions` or `transcript.md`), release the lock, and stop, again resumable later via `--resume` once whatever was wrong is fixed.
 
-Both `paused` and `errored` must be states that `/discussions` (#05) already
-displays meaningfully (no special-casing needed there if `state.json`'s
-`status` vocabulary was already designed to include them, per #04), and
-both must be valid `--resume` targets per #09.
+Both `paused` and `errored` must be states that `/discussions` (#05) already displays meaningfully (no special-casing needed there if `state.json`'s `status` vocabulary was already designed to include them, per #04), and both must be valid `--resume` targets per #09.
 
 ## Acceptance criteria
 
@@ -43,4 +25,4 @@ both must be valid `--resume` targets per #09.
 
 ## Blocked by
 
-#09 - `--resume` support + PID lock file (stale-lock recovery)
+## 09 - `--resume` support + PID lock file (stale-lock recovery)

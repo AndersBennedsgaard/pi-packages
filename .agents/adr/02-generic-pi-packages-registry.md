@@ -6,14 +6,8 @@
 
 ## Context
 
-This repository started as a single project hosting one extension,
-`devils-advocate` (see ADR 01), laid out directly under `.pi/extensions/`,
-`.pi/discussion-personas/`, and `.pi/discussions.config.json` at the repo
-root. The author now wants this repository to become a **generic registry
-of pi packages** — a growing collection of independently-developed pi
-extensions/skills/prompts/themes, each shareable per
-`@earendil-works/pi-coding-agent`'s [packages.md](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
-conventions, rather than a single-purpose project.
+This repository started as a single project hosting one extension, `devils-advocate` (see ADR 01), laid out directly under `.pi/extensions/`, `.pi/discussion-personas/`, and `.pi/discussions.config.json` at the repo root.
+The author now wants this repository to become a **generic registry of pi packages** — a growing collection of independently-developed pi extensions/skills/prompts/themes, each shareable per `@earendil-works/pi-coding-agent`'s [packages.md](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md) conventions, rather than a single-purpose project.
 
 Two structural problems surfaced while planning this refactor:
 
@@ -21,25 +15,15 @@ Two structural problems surfaced while planning this refactor:
    only thing this repo would ever contain, with no `packages/` boundary,
    no root `package.json`, and no shared workspace tooling.
 2. **`devils-advocate`'s runtime config wasn't actually packageable.**
-   `config.ts` read `.pi/discussions.config.json` and
-   `.pi/discussion-personas/` relative to the *installing project's* cwd
-   unconditionally. That only worked because, so far, the only place the
-   extension had ever run was the same repo it was developed in. A real
-   consumer installing the package would get no default panel/personas at
-   all — `/discuss` would fail immediately post-install until the user
-   manually authored both files by hand.
+   `config.ts` read `.pi/discussions.config.json` and `.pi/discussion-personas/` relative to the *installing project's* cwd unconditionally.
+   That only worked because, so far, the only place the extension had ever run was the same repo it was developed in.
+   A real consumer installing the package would get no default panel/personas at all — `/discuss` would fail immediately post-install until the user manually authored both files by hand.
 
-Separately, before locking in a distribution model, the actual behavior of
-`pi install git:...` was checked against `dist/core/package-manager.js` /
-`dist/utils/git.js` in the installed `@earendil-works/pi-coding-agent`
-package: **git installs have no subdirectory concept.** A git source always
-clones the whole repository and treats it as exactly one package, reading
-one root manifest (or root convention directories). This directly
-constrains what a "registry of independently-installable packages" can mean
-for git-based consumers, as opposed to npm-based ones.
+Separately, before locking in a distribution model, the actual behavior of `pi install git:...` was checked against `dist/core/package-manager.js` / `dist/utils/git.js` in the installed `@earendil-works/pi-coding-agent` package: **git installs have no subdirectory concept.**
+A git source always clones the whole repository and treats it as exactly one package, reading one root manifest (or root convention directories).
+This directly constrains what a "registry of independently-installable packages" can mean for git-based consumers, as opposed to npm-based ones.
 
-This ADR is the output of a structured design interview (`grill-me` skill),
-resolving each of these points in turn before implementation.
+This ADR is the output of a structured design interview (`grill-me` skill), resolving each of these points in turn before implementation.
 
 ## Decision Drivers
 
@@ -82,8 +66,7 @@ For workspace tooling (bun-only constraint given):
 2. **Fully standalone per-package** — each package has its own `bun.lock`
    and `node_modules`, no root workspace linking at all.
 
-For git-based distribution, given git installs clone the whole repo as one
-package:
+For git-based distribution, given git installs clone the whole repo as one package:
 
 1. **npm-publish each package independently** (scoped, e.g.
    `@you/pi-devils-advocate`) as the only route to true per-package
@@ -108,27 +91,20 @@ For personas/config bundling inside `devils-advocate` specifically:
 
 ## Decision
 
-> We will restructure this repository as a **bun-workspaces monorepo**
-> (`packages/<name>/`), where the **root `package.json` doubles as both the
-> workspace root and an aggregate `pi` manifest** globbing every package's
-> resources (accepting that `git:` installs always install the whole
-> registry as one bundle), while **each package also carries its own
-> independent `package.json`/`pi` manifest** for local-path installs today
-> and npm publishing later. The existing `devils-advocate` extension moves
-> into `packages/devils-advocate/` and is fixed to **bundle its own default
-> config/personas**, resolved via the package's own on-disk location, with
-> **whole-file (not merged) override** by an installing project's own
-> `.pi/discussions.config.json` when present.
+> We will restructure this repository as a **bun-workspaces monorepo** (`packages/<name>/`), where the **root `package.json` doubles as both the workspace root and an aggregate `pi` manifest** globbing every package's resources (accepting that `git:` installs always install the whole registry as one bundle), while **each package also carries its own independent `package.json`/`pi` manifest** for local-path installs today and npm publishing later.
+> The existing `devils-advocate` extension moves into `packages/devils-advocate/` and is fixed to **bundle its own default config/personas**, resolved via the package's own on-disk location, with **whole-file (not merged) override** by an installing project's own `.pi/discussions.config.json` when present.
 
 Specifically:
 
 ### Workspace structure
+
 - `packages/<name>/` holds each installable pi package.
 - Root `package.json`: `private: true`, `"workspaces": ["packages/*"]`,
   shared `devDependencies` (`typescript`), a root `typecheck` script that
   fans out to every package's own `typecheck` script.
 - Root also carries `"keywords": ["pi-package"]` and a `"pi"` key that globs
   across packages:
+
   ```json
   {
     "pi": {
@@ -139,6 +115,7 @@ Specifically:
     }
   }
   ```
+
   `private: true` does not affect pi's manifest loading (verified against
   `dist/core/package-manager.js`; pi never reads `.private`), so this is
   safe to combine with the workspace-root role.
@@ -151,6 +128,7 @@ Specifically:
   entry point; no per-package lockfiles.
 
 ### Per-package manifest style
+
 - Every package declares an **explicit `"pi"` key** in its own
   `package.json` (no reliance on convention-directory auto-discovery), even
   where it would coincide with convention paths — consistent with ADR 01's
@@ -165,6 +143,7 @@ Specifically:
   discoverability.
 
 ### Distribution model
+
 - `git:` installs of this repo always install the **entire registry** as
   one bundle (accepted tradeoff — not a partial regression, since no
   finer-grained git behavior was ever possible).
@@ -176,7 +155,8 @@ Specifically:
   of this refactor; a publish pipeline (manual or CI) is future work.
 
 ### `devils-advocate` package restructuring
-```
+
+```text
 packages/devils-advocate/
   package.json            # own "pi" manifest, keywords: ["pi-package"]
   extensions/
@@ -191,6 +171,7 @@ packages/devils-advocate/
   tsconfig.json
   README.md
 ```
+
 - `config.ts` resolves its **own package directory** at runtime (via
   `import.meta.url`), instead of assuming `.pi/...` under the installing
   project's cwd.
@@ -204,26 +185,26 @@ packages/devils-advocate/
      the package's own directory, defaulting to the bundled
      `discussion-personas/`.
   - No field-by-field merging between project and package config — a
-     project either fully customizes (its own config *and* its own
-     personas) or gets the complete bundled default, avoiding partial-
-     override footguns (e.g. a custom panel silently pulling in the
-     package's default persona files because `personasDir` was left unset).
+    project either fully customizes (its own config *and* its own
+    personas) or gets the complete bundled default, avoiding partial-
+    override footguns (e.g. a custom panel silently pulling in the
+    package's default persona files because `personasDir` was left unset).
 
 ### `.agents/` (ADRs, issue tracking)
-- Stays **centralized at the repo root** (`.agents/adr/`,
-  `.agents/issues/<package-name>/`), not duplicated per package. This is
-  planning/authoring metadata, not a shipped resource — it never appears in
-  a package's `dependencies`/`bundledDependencies` and has no effect on
-  `pi install`. The author's existing tooling also expects this single,
-  centralized location.
+
+- Stays **centralized at the repo root** (`.agents/adr/`, `.agents/issues/<package-name>/`), not duplicated per package.
+  This is planning/authoring metadata, not a shipped resource — it never appears in a package's `dependencies`/`bundledDependencies` and has no effect on `pi install`.
+  The author's existing tooling also expects this single, centralized location.
 
 ### Documentation
+
 - Root `README.md` becomes the registry index: short repo blurb + a table
   of packages (name, one-line description, install command).
 - Each package gets its own `README.md` with usage details; `devils-
   advocate`'s can stay short and defer to ADR 01/02 for design rationale.
 
 ### Deferred (explicit follow-ons)
+
 - CI (typecheck workflow across all packages).
 - npm publishing (manual or CI-driven) per package.
 - Versioning/release tooling — each package starts at `0.1.0`, independent
@@ -231,50 +212,20 @@ packages/devils-advocate/
 
 ## Rationale
 
-Monorepo-of-independent-packages (over a single bundled package) directly
-matches the stated goal: "a generic packages registry of what I come up
-with" implies distinct, independently-versioned things accumulating over
-time, not one ever-growing bundle.
+Monorepo-of-independent-packages (over a single bundled package) directly matches the stated goal: "a generic packages registry of what I come up with" implies distinct, independently-versioned things accumulating over time, not one ever-growing bundle.
 
-Bun workspaces (over fully standalone per-package lockfiles) was chosen
-because a pi package's lockfile is purely a dev-time convenience artifact
-for the maintainer — consumers never see it; pi installs a package by
-running `npm install` against its declared `dependencies`, never reading a
-committed lockfile. A single root lockfile is strictly less maintenance
-(one `bun install`, one place dependency bumps happen) with no loss of
-"compliance," since compliance is about each package's `package.json`/`pi`
-manifest shape, not the maintainer's private tooling choice. Standalone
-per-package lockfiles would only pay off if individual packages were
-expected to be frequently extracted/forked out of this repo in isolation,
-which isn't the current goal.
+Bun workspaces (over fully standalone per-package lockfiles) was chosen because a pi package's lockfile is purely a dev-time convenience artifact for the maintainer — consumers never see it; pi installs a package by running `npm install` against its declared `dependencies`, never reading a committed lockfile.
+A single root lockfile is strictly less maintenance (one `bun install`, one place dependency bumps happen) with no loss of "compliance," since compliance is about each package's `package.json`/`pi` manifest shape, not the maintainer's private tooling choice.
+Standalone per-package lockfiles would only pay off if individual packages were expected to be frequently extracted/forked out of this repo in isolation, which isn't the current goal.
 
-Accepting "git installs the whole repo as one bundle" (over npm-publishing
-immediately, or local-path-only) was chosen because the author explicitly
-doesn't want npm-publishing pipeline work yet, and because it was verified
-(not assumed) that `pi install git:...` has no subdirectory concept at all
-— so there was never a version of "fine-grained git installs of a monorepo"
-on the table to lose. Aggregating the root manifest via globs means the
-git-whole-repo path degrades gracefully (you get everything, which is
-still useful) rather than installing nothing or erroring, while individual
-per-package manifests are kept ready for local-path use today and a
-zero-rework transition to npm publishing later.
+Accepting "git installs the whole repo as one bundle" (over npm-publishing immediately, or local-path-only) was chosen because the author explicitly doesn't want npm-publishing pipeline work yet, and because it was verified (not assumed) that `pi install git:...` has no subdirectory concept at all — so there was never a version of "fine-grained git installs of a monorepo" on the table to lose.
+Aggregating the root manifest via globs means the git-whole-repo path degrades gracefully (you get everything, which is still useful) rather than installing nothing or erroring, while individual per-package manifests are kept ready for local-path use today and a zero-rework transition to npm publishing later.
 
-Bundling `devils-advocate`'s defaults inside the package itself (over
-bring-your-own-config) was chosen because a package requiring manual file
-authoring before its own registered command works isn't meaningfully
-"packaged" — it defeats the purpose of this refactor. Runtime
-self-location via `import.meta.url` is a small, one-time code change.
-Whole-file (not merged) override semantics were chosen over partial/merged
-config, again favoring explicitness: a project either fully owns its
-customization (config + personas together) or gets the complete bundled
-default, with no ambiguous partial state where, e.g., a custom panel
-config silently references the package's bundled persona files because the
-author forgot `personasDir` matters.
+Bundling `devils-advocate`'s defaults inside the package itself (over bring-your-own-config) was chosen because a package requiring manual file authoring before its own registered command works isn't meaningfully "packaged" — it defeats the purpose of this refactor.
+Runtime self-location via `import.meta.url` is a small, one-time code change.
+Whole-file (not merged) override semantics were chosen over partial/merged config, again favoring explicitness: a project either fully owns its customization (config + personas together) or gets the complete bundled default, with no ambiguous partial state where, e.g., a custom panel config silently references the package's bundled persona files because the author forgot `personasDir` matters.
 
-Keeping `.agents/` centralized (over per-package) was chosen because it is
-authoring/planning metadata that never ships with a package and has no
-bearing on `pi install`, and because the author's own tooling already
-depends on the centralized location.
+Keeping `.agents/` centralized (over per-package) was chosen because it is authoring/planning metadata that never ships with a package and has no bearing on `pi install`, and because the author's own tooling already depends on the centralized location.
 
 ## Consequences
 
@@ -298,9 +249,8 @@ depends on the centralized location.
 
 ### Negative
 
-- `git:` installs of this repo cannot give a consumer just one package —
-  they always get the entire registry. This is a real, accepted limitation
-  of the distribution model until npm publishing exists.
+- `git:` installs of this repo cannot give a consumer just one package — they always get the entire registry.
+  This is a real, accepted limitation of the distribution model until npm publishing exists.
 - Two manifests (root aggregate + per-package) must both be kept in sync
   conceptually whenever a package's resource layout changes, though in
   practice this just means the root's glob patterns rarely need to change
@@ -355,10 +305,5 @@ depends on the centralized location.
 
 ## Further Notes
 
-This ADR is the output of a structured design interview (`grill-me` skill)
-covering 11 sequential decision points, including one point where an
-assumption (git subdirectory installs) was checked directly against the
-installed `@earendil-works/pi-coding-agent` package's source rather than
-guessed. Implementation (the actual file moves, `package.json` authoring,
-and `config.ts`/persona-loading code changes) is expected to follow as a
-separate change once this ADR is reviewed.
+This ADR is the output of a structured design interview (`grill-me` skill) covering 11 sequential decision points, including one point where an assumption (git subdirectory installs) was checked directly against the installed `@earendil-works/pi-coding-agent` package's source rather than guessed.
+Implementation (the actual file moves, `package.json` authoring, and `config.ts`/persona-loading code changes) is expected to follow as a separate change once this ADR is reviewed.

@@ -1,0 +1,14 @@
+[global]
+line-length = 120
+extend-enable = ["MD060"]
+
+[per-file-ignores]
+"packages/devils-advocate/discussion-personas/*.md" = ["MD041"]
+
+[MD013]
+line-length = 0
+reflow = true
+reflow-mode = "sentence-per-line"
+
+[MD060]
+style = "aligned"

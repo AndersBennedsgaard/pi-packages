@@ -6,11 +6,12 @@ Link: `.agents/adr/02-generic-pi-packages-registry.md`
 
 Move the existing `devils-advocate` extension from its current ad hoc location (`.pi/extensions/devils-advocate/`) into a proper package at `packages/devils-advocate/`, restructured per ADR 02's layout, and wire up the repo root itself to install and run that package via local path so it can be dogfooded during development — the same way any real consumer project would install it.
 
-This is a structural move only: config/persona loading logic stays behaviorally unchanged in this slice (still resolving `.pi/discussions.config.json`/`.pi/discussion-personas/` relative to the installing project's cwd, same as before — the self-location/bundling fix is the next issue). The goal here is purely correct package shape + a working dogfooding path, verified by continuing to be able to run `/discuss` from the repo root exactly as before the move.
+This is a structural move only: config/persona loading logic stays behaviorally unchanged in this slice (still resolving `.pi/discussions.config.json`/`.pi/discussion-personas/` relative to the installing project's cwd, same as before — the self-location/bundling fix is the next issue).
+The goal here is purely correct package shape + a working dogfooding path, verified by continuing to be able to run `/discuss` from the repo root exactly as before the move.
 
 Target layout:
 
-```
+```text
 packages/devils-advocate/
   package.json            # own "pi" manifest, name "pi-devils-advocate", keywords: ["pi-package"]
   extensions/

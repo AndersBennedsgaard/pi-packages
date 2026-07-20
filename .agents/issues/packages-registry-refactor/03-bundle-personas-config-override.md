@@ -4,13 +4,16 @@ Status: Done
 
 Link: `.agents/adr/02-generic-pi-packages-registry.md`
 
-Fix `devils-advocate`'s config/persona loading so the package works immediately after being installed anywhere, not just when developed in-place at this repo's root. Currently `config.ts` assumes `.pi/discussions.config.json` and `.pi/discussion-personas/` live under the *installing project's* cwd unconditionally — a real consumer project has neither, so `/discuss` would fail immediately post-install.
+Fix `devils-advocate`'s config/persona loading so the package works immediately after being installed anywhere, not just when developed in-place at this repo's root.
+Currently `config.ts` assumes `.pi/discussions.config.json` and `.pi/discussion-personas/` live under the *installing project's* cwd unconditionally — a real consumer project has neither, so `/discuss` would fail immediately post-install.
 
-Ship working defaults bundled inside the package itself: `packages/devils-advocate/discussion-personas/` (the existing `engineer.md`/`devils-advocate.md`) and `packages/devils-advocate/discussions.config.json`. The extension's own code must resolve its package's on-disk location at runtime (e.g. via `import.meta.url`) rather than assuming any relationship to cwd.
+Ship working defaults bundled inside the package itself: `packages/devils-advocate/discussion-personas/` (the existing `engineer.md`/`devils-advocate.md`) and `packages/devils-advocate/discussions.config.json`.
+The extension's own code must resolve its package's on-disk location at runtime (e.g. via `import.meta.url`) rather than assuming any relationship to cwd.
 
 Implement whole-file (not merged) override precedence:
 
-1. If `<installingProjectCwd>/.pi/discussions.config.json` exists, use it in its entirety. Any `personasDir` field inside it resolves relative to `<cwd>/.pi/`, defaulting to `<cwd>/.pi/discussion-personas/` if the field is omitted.
+1. If `<installingProjectCwd>/.pi/discussions.config.json` exists, use it in its entirety.
+   Any `personasDir` field inside it resolves relative to `<cwd>/.pi/`, defaulting to `<cwd>/.pi/discussion-personas/` if the field is omitted.
 2. Otherwise, fall back to the package's own bundled `discussions.config.json`, whose `personasDir` resolves relative to the package's own directory, defaulting to the bundled `discussion-personas/`.
 
 No field-by-field merging between project and package config in either direction — a project either fully owns its customization (its own config *and* its own personas) or gets the complete bundled default.

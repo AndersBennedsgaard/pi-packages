@@ -4,30 +4,15 @@ Status: Done
 
 Parent: [ADR 01 - Multi-Agent Task Discussion Extension](../../adr/01-multi-agent-task-discussion-extension.md)
 
-Make discussions resumable across separate `pi` invocations/sessions, and
-guard against two runs concurrently operating on the same discussion
-directory.
+Make discussions resumable across separate `pi` invocations/sessions, and guard against two runs concurrently operating on the same discussion directory.
 
-Add `/discuss --resume <slug>` as a required, explicit way to continue a
-previously started discussion (per ADR: resuming is never implicit, even
-though state is persisted continuously). On resume: load `task.md`,
-`state.json`, and `transcript.jsonl` for the given slug, reconstruct each
-persona's `AgentSession` (persona definitions are re-read fresh from
-`.pi/discussion-personas/`, matching the discovery behavior already used for
-new discussions), rebuild the in-memory transcript from `transcript.jsonl`,
-and continue the loop from exactly the round/turn recorded in `state.json`
-— including correctly resuming into any in-progress `propose_conclusion`
-side-check or round-limit escalation state, if one was in flight when the
-discussion was previously interrupted.
+Add `/discuss --resume <slug>` as a required, explicit way to continue a previously started discussion (per ADR: resuming is never implicit, even though state is persisted continuously).
+On resume: load `task.md`, `state.json`, and `transcript.jsonl` for the given slug, reconstruct each persona's `AgentSession` (persona definitions are re-read fresh from `.pi/discussion-personas/`, matching the discovery behavior already used for new discussions), rebuild the in-memory transcript from `transcript.jsonl`, and continue the loop from exactly the round/turn recorded in `state.json` — including correctly resuming into any in-progress `propose_conclusion` side-check or round-limit escalation state, if one was in flight when the discussion was previously interrupted.
 
-Add a PID-based lock file (`.pi/discussions/<slug>/.lock`) acquired at the
-start of any run (new or resumed) against that slug. If the lock is already
-held by a live process, fail fast with a clear error identifying the holding
-PID. If the lock file references a PID that is no longer running (stale
-lock, e.g. from a hard-killed process), automatically clear it and proceed.
-Release the lock cleanly on normal completion, and also on the error/abort
-paths introduced in #10 (coordinate with that slice so the lock is not
-double-released or left dangling).
+Add a PID-based lock file (`.pi/discussions/<slug>/.lock`) acquired at the start of any run (new or resumed) against that slug.
+If the lock is already held by a live process, fail fast with a clear error identifying the holding PID.
+If the lock file references a PID that is no longer running (stale lock, e.g. from a hard-killed process), automatically clear it and proceed.
+Release the lock cleanly on normal completion, and also on the error/abort paths introduced in #10 (coordinate with that slice so the lock is not double-released or left dangling).
 
 ## Acceptance criteria
 
@@ -41,4 +26,4 @@ double-released or left dangling).
 
 ## Blocked by
 
-#08 - Round-limit structured escalation (extend / force-conclude / redirect)
+## 08 - Round-limit structured escalation (extend / force-conclude / redirect)
