@@ -22,17 +22,19 @@ import { Type } from "typebox";
 
 export const ASK_USER_TOOL_NAME = "ask_user";
 
-const NO_ANSWER_TEXT = "(No answer given — the human cancelled or submitted an empty response.)";
+const NO_ANSWER_TEXT =
+  "(No answer given — the human cancelled or submitted an empty response.)";
 
 interface AskUserDetails {
-	question: string;
-	answer: string | null;
+  question: string;
+  answer: string | null;
 }
 
 const AskUserParams = Type.Object({
-	question: Type.String({
-		description: "The specific question to ask the human. Should be concrete enough to answer directly.",
-	}),
+  question: Type.String({
+    description:
+      "The specific question to ask the human. Should be concrete enough to answer directly.",
+  }),
 });
 
 /**
@@ -45,48 +47,71 @@ const AskUserParams = Type.Object({
  * passed to `createAgentSession` for it to be enabled.
  */
 export function registerAskUserTool(pi: ExtensionAPI): void {
-	pi.registerTool({
-		name: ASK_USER_TOOL_NAME,
-		label: "Ask User",
-		description:
-			"Ask the human a direct, specific question when a genuine ambiguity can only be resolved by them, " +
-			"rather than guessing or drifting off-task. Blocks until the human submits an answer (or cancels); " +
-			"the answer (or a clear 'no answer given' notice on cancel) is returned as this tool's result, and " +
-			"your own turn then continues with that answer available to you.",
-		parameters: AskUserParams,
-		executionMode: "sequential",
+  pi.registerTool({
+    name: ASK_USER_TOOL_NAME,
+    label: "Ask User",
+    description:
+      "Ask the human a direct, specific question when a genuine ambiguity can only be resolved by them, " +
+      "rather than guessing or drifting off-task. Blocks until the human submits an answer (or cancels); " +
+      "the answer (or a clear 'no answer given' notice on cancel) is returned as this tool's result, and " +
+      "your own turn then continues with that answer available to you.",
+    parameters: AskUserParams,
+    executionMode: "sequential",
 
-		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-			if (!ctx.hasUI) {
-				const details: AskUserDetails = { question: params.question, answer: null };
-				return {
-					content: [{ type: "text", text: "No answer available: no UI is attached in this run mode." }],
-					details,
-				};
-			}
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      if (!ctx.hasUI) {
+        const details: AskUserDetails = {
+          question: params.question,
+          answer: null,
+        };
+        return {
+          content: [
+            {
+              type: "text",
+              text: "No answer available: no UI is attached in this run mode.",
+            },
+          ],
+          details,
+        };
+      }
 
-			const raw = await ctx.ui.editor(`Question from a discussion persona:\n\n${params.question}`, "");
-			const answer = (raw ?? "").trim();
+      const raw = await ctx.ui.editor(
+        `Question from a discussion persona:\n\n${params.question}`,
+        "",
+      );
+      const answer = (raw ?? "").trim();
 
-			if (!answer) {
-				const details: AskUserDetails = { question: params.question, answer: null };
-				return { content: [{ type: "text", text: NO_ANSWER_TEXT }], details };
-			}
+      if (!answer) {
+        const details: AskUserDetails = {
+          question: params.question,
+          answer: null,
+        };
+        return { content: [{ type: "text", text: NO_ANSWER_TEXT }], details };
+      }
 
-			const details: AskUserDetails = { question: params.question, answer };
-			return { content: [{ type: "text", text: answer }], details };
-		},
+      const details: AskUserDetails = { question: params.question, answer };
+      return { content: [{ type: "text", text: answer }], details };
+    },
 
-		renderCall(args, theme) {
-			return new Text(theme.fg("toolTitle", theme.bold("ask_user ")) + theme.fg("muted", args.question ?? ""), 0, 0);
-		},
+    renderCall(args, theme) {
+      return new Text(
+        theme.fg("toolTitle", theme.bold("ask_user ")) +
+          theme.fg("muted", args.question ?? ""),
+        0,
+        0,
+      );
+    },
 
-		renderResult(result, _options, theme) {
-			const details = result.details as AskUserDetails | undefined;
-			if (!details || details.answer === null) {
-				return new Text(theme.fg("warning", "No answer given"), 0, 0);
-			}
-			return new Text(theme.fg("success", "Answer: ") + theme.fg("accent", details.answer), 0, 0);
-		},
-	});
+    renderResult(result, _options, theme) {
+      const details = result.details as AskUserDetails | undefined;
+      if (!details || details.answer === null) {
+        return new Text(theme.fg("warning", "No answer given"), 0, 0);
+      }
+      return new Text(
+        theme.fg("success", "Answer: ") + theme.fg("accent", details.answer),
+        0,
+        0,
+      );
+    },
+  });
 }

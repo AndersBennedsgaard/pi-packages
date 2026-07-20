@@ -19,12 +19,12 @@ import { Type } from "typebox";
 export const PROPOSE_CONCLUSION_TOOL_NAME = "propose_conclusion";
 
 const ProposeConclusionParams = Type.Object({
-	summary: Type.String({
-		description:
-			"The final, agreed-upon summary of the discussion's outcome, written as if it were the closing " +
-			"statement. Recorded verbatim in resolution.md if every other persona in the panel also agrees to " +
-			"conclude during the immediate side-check that follows this call.",
-	}),
+  summary: Type.String({
+    description:
+      "The final, agreed-upon summary of the discussion's outcome, written as if it were the closing " +
+      "statement. Recorded verbatim in resolution.md if every other persona in the panel also agrees to " +
+      "conclude during the immediate side-check that follows this call.",
+  }),
 });
 
 /**
@@ -36,40 +36,41 @@ const ProposeConclusionParams = Type.Object({
  * side-check response.
  */
 export function registerProposeConclusionTool(pi: ExtensionAPI): void {
-	pi.registerTool({
-		name: PROPOSE_CONCLUSION_TOOL_NAME,
-		label: "Propose Conclusion",
-		description:
-			"Propose ending the discussion because you believe it has reached a satisfying resolution. This is " +
-			"not unilateral: every other persona in the panel immediately gets one extra turn to either agree " +
-			"(by also calling propose_conclusion) or continue the discussion. The discussion only ends, with " +
-			"`summary` recorded verbatim as the final resolution, if every other persona agrees; otherwise the " +
-			"proposal quietly lapses and round-robin discussion resumes.",
-		parameters: ProposeConclusionParams,
-		executionMode: "sequential",
+  pi.registerTool({
+    name: PROPOSE_CONCLUSION_TOOL_NAME,
+    label: "Propose Conclusion",
+    description:
+      "Propose ending the discussion because you believe it has reached a satisfying resolution. This is " +
+      "not unilateral: every other persona in the panel immediately gets one extra turn to either agree " +
+      "(by also calling propose_conclusion) or continue the discussion. The discussion only ends, with " +
+      "`summary` recorded verbatim as the final resolution, if every other persona agrees; otherwise the " +
+      "proposal quietly lapses and round-robin discussion resumes.",
+    parameters: ProposeConclusionParams,
+    executionMode: "sequential",
 
-		async execute(_toolCallId, params) {
-			return {
-				content: [
-					{
-						type: "text",
-						text: "Conclusion proposal recorded. Every other persona in the panel will get one extra turn to agree or continue.",
-					},
-				],
-				details: { summary: params.summary },
-			};
-		},
+    async execute(_toolCallId, params) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "Conclusion proposal recorded. Every other persona in the panel will get one extra turn to agree or continue.",
+          },
+        ],
+        details: { summary: params.summary },
+      };
+    },
 
-		renderCall(args, theme) {
-			return new Text(
-				theme.fg("toolTitle", theme.bold("propose_conclusion ")) + theme.fg("muted", args.summary ?? ""),
-				0,
-				0,
-			);
-		},
+    renderCall(args, theme) {
+      return new Text(
+        theme.fg("toolTitle", theme.bold("propose_conclusion ")) +
+          theme.fg("muted", args.summary ?? ""),
+        0,
+        0,
+      );
+    },
 
-		renderResult(_result, _options, theme) {
-			return new Text(theme.fg("success", "Conclusion proposed"), 0, 0);
-		},
-	});
+    renderResult(_result, _options, theme) {
+      return new Text(theme.fg("success", "Conclusion proposed"), 0, 0);
+    },
+  });
 }
