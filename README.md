@@ -9,6 +9,7 @@ bun-workspaces monorepo, one package per directory under `packages/`.
 | Package | Description | Install |
 |---|---|---|
 | [`devils-advocate`](./packages/devils-advocate) | Multi-agent round-robin discussion extension (`/discuss`, `/discussions`) with pluggable personas and durable, resumable state. | `pi install ./packages/devils-advocate` (local path; see below for other sources) |
+| [`bash-timeout`](./packages/bash-timeout) | Enforces a configurable default and maximum timeout on every built-in `bash` tool call, so a hung command can't block your session indefinitely. | `pi install ./packages/bash-timeout` (local path; see below for other sources) |
 
 ## Installing
 

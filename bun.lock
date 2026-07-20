@@ -8,6 +8,19 @@
         "typescript": "^5",
       },
     },
+    "packages/bash-timeout": {
+      "name": "pi-bash-timeout",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@earendil-works/pi-coding-agent": "0.80.10",
+        "typebox": "1.1.38",
+        "typescript": "^5.9.0",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-coding-agent": "*",
+        "typebox": "*",
+      },
+    },
     "packages/devils-advocate": {
       "name": "pi-devils-advocate",
       "version": "0.1.0",
@@ -252,6 +265,8 @@
     "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
 
     "path-scurry": ["path-scurry@2.0.2", "", { "dependencies": { "lru-cache": "^11.0.0", "minipass": "^7.1.2" } }, "sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg=="],
+
+    "pi-bash-timeout": ["pi-bash-timeout@workspace:packages/bash-timeout"],
 
     "pi-devils-advocate": ["pi-devils-advocate@workspace:packages/devils-advocate"],
 

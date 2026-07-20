@@ -1,0 +1,23 @@
+{
+  "name": "pi-bash-timeout",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Enforces a configurable default and maximum timeout on every built-in bash tool call.",
+  "keywords": ["pi-package"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "0.80.10",
+    "typebox": "1.1.38",
+    "typescript": "^5.9.0"
+  },
+  "pi": {
+    "extensions": ["./extensions"]
+  }
+}
