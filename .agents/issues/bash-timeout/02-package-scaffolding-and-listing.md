@@ -1,6 +1,6 @@
 # Bash Tool Timeout Enforcement - Package scaffolding & registry listing
 
-Status: Not started
+Status: Done
 
 Link: `.agents/prd/01-bash-tool-timeout-enforcement.md`
 

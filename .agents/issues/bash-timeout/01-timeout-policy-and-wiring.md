@@ -1,6 +1,6 @@
 # Bash Tool Timeout Enforcement - Timeout policy resolution & extension runtime wiring
 
-Status: Not started
+Status: Done
 
 Link: `.agents/prd/01-bash-tool-timeout-enforcement.md`
 
@@ -27,15 +27,15 @@ This module takes no dependency on the pi extension runtime or the filesystem â€
 
 ## Acceptance criteria
 
-- [ ] Policy-resolution module exists as a standalone unit, callable without a pi runtime, and is unit tested covering: both files absent, one/both files malformed (whole-file fallback + warning), per-key merge across global/project, `maxTimeoutSeconds: null` (valid, disables clamping), `defaultTimeoutSeconds: null` (invalid, triggers whole-file fallback), and default-exceeds-max sanity clamping
-- [ ] Extension reads global config unconditionally and project config only when `ctx.isProjectTrusted()` is true
-- [ ] Extension caches the resolved policy once per session (read at `session_start`, not on every tool call) and naturally re-reads on `/reload`
-- [ ] A `bash` `tool_call` with `timeout` omitted gets `defaultTimeoutSeconds` filled in silently (no notification)
-- [ ] A `bash` `tool_call` with an explicit `timeout` exceeding `maxTimeoutSeconds` gets clamped down, with a one-line user notification
-- [ ] A `bash` `tool_call` with an explicit `timeout` of `0` or negative is left untouched (not replaced with the default), verified to surface pi's own validation error
-- [ ] When `maxTimeoutSeconds` resolves to `null`, no clamping occurs regardless of the requested timeout value
-- [ ] An invalid config file (global or project) produces a one-time warning and that file's keys are fully ignored (not partially applied)
-- [ ] Manual/integration verification: running pi with the extension loaded, a bash command with no timeout that would otherwise hang (e.g. `tail -f /dev/null`) is killed after the default timeout and reported back as a normal tool error
+- [x] Policy-resolution module exists as a standalone unit, callable without a pi runtime, and is unit tested covering: both files absent, one/both files malformed (whole-file fallback + warning), per-key merge across global/project, `maxTimeoutSeconds: null` (valid, disables clamping), `defaultTimeoutSeconds: null` (invalid, triggers whole-file fallback), and default-exceeds-max sanity clamping
+- [x] Extension reads global config unconditionally and project config only when `ctx.isProjectTrusted()` is true
+- [x] Extension caches the resolved policy once per session (read at `session_start`, not on every tool call) and naturally re-reads on `/reload`
+- [x] A `bash` `tool_call` with `timeout` omitted gets `defaultTimeoutSeconds` filled in silently (no notification)
+- [x] A `bash` `tool_call` with an explicit `timeout` exceeding `maxTimeoutSeconds` gets clamped down, with a one-line user notification
+- [x] A `bash` `tool_call` with an explicit `timeout` of `0` or negative is left untouched (not replaced with the default), verified to surface pi's own validation error
+- [x] When `maxTimeoutSeconds` resolves to `null`, no clamping occurs regardless of the requested timeout value
+- [x] An invalid config file (global or project) produces a one-time warning and that file's keys are fully ignored (not partially applied)
+- [x] Manual/integration verification: running pi with the extension loaded, a bash command with no timeout that would otherwise hang (e.g. `tail -f /dev/null`) is killed after the default timeout and reported back as a normal tool error
 
 ## Blocked by
 

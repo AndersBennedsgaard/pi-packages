@@ -6,5 +6,5 @@ Enforce configurable timeouts on the built-in `bash` tool via a pi extension, so
 
 | # | Path | Title | Type | Blocked by | Status |
 |---|------|-------|------|------------|--------|
-| 01 | [#01](./01-timeout-policy-and-wiring.md) | Timeout policy resolution & extension runtime wiring | AFK | None | Not started |
-| 02 | [#02](./02-package-scaffolding-and-listing.md) | Package scaffolding & registry listing | AFK | #01 | Not started |
+| 01 | [#01](./01-timeout-policy-and-wiring.md) | Timeout policy resolution & extension runtime wiring | AFK | None | Done |
+| 02 | [#02](./02-package-scaffolding-and-listing.md) | Package scaffolding & registry listing | AFK | #01 | Done |
