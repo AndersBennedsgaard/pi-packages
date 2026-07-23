@@ -1,10 +1,12 @@
 /**
  * `ask_user` tool for the devil's-advocate discussion extension.
  *
- * Every persona's `AgentSession` gets this tool unconditionally (it is
- * always added by `index.ts` on top of whatever `tools` the persona's own
- * frontmatter configures — see ADR 01 and issue #06). Because v1 runs
- * foreground/blocking, calling it synchronously blocks the surrounding
+ * Built via `buildAskUserTool()` and attached to every persona's
+ * `AgentSession` explicitly through `createAgentSession({ customTools: [...],
+ * tools: [...] })` in `index.ts` — never registered on the shared
+ * `ExtensionAPI`, so it never leaks onto the root/main session (see ADR 01
+ * and its tool-registration-scoping amendment, and issue #06). Because v1
+ * runs foreground/blocking, calling it synchronously blocks the surrounding
  * `/discuss` command: it presents the persona's question to the human via
  * `ctx.ui.editor(...)`, waits for a submitted answer (or an explicit
  * cancellation), and returns that answer as the tool's result. The calling
@@ -16,7 +18,7 @@
  * discussion loop never crashes because the human declined to answer.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
@@ -38,16 +40,16 @@ const AskUserParams = Type.Object({
 });
 
 /**
- * Registers the `ask_user` tool on the given `ExtensionAPI`. Called once
- * per extension-load (including once per persona `AgentSession`, since each
- * persona gets its own `DefaultResourceLoader` that re-discovers this same
- * extension file), so every persona session ends up with the tool
- * registered regardless of what that persona's own `tools` frontmatter
- * lists — callers must still add `"ask_user"` to the effective tools array
- * passed to `createAgentSession` for it to be enabled.
+ * Builds the `ask_user` tool as a standalone, stateless `ToolDefinition`
+ * (via `defineTool()`), never registered on the shared `ExtensionAPI` (see
+ * ADR 01's tool-registration-scoping amendment). Callers pass the returned
+ * object into `createAgentSession({ customTools: [...] })` for each persona
+ * `AgentSession` individually, alongside adding `"ask_user"` to that same
+ * call's `tools` allowlist for it to be enabled — this keeps the tool
+ * entirely out of the root/main session's tool set.
  */
-export function registerAskUserTool(pi: ExtensionAPI): void {
-  pi.registerTool({
+export function buildAskUserTool() {
+  return defineTool({
     name: ASK_USER_TOOL_NAME,
     label: "Ask User",
     description:

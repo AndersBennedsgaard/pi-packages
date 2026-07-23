@@ -301,6 +301,56 @@ Persisting state after every turn (independent of whether the loop is currently 
   unambiguous orchestrator control flow at the one point where the
   consequence of misinterpreting the human's answer is highest.
 
+## Amendment (tool registration scoping)
+
+**Status:** Accepted
+
+**Context:** The v1 implementation registered `ask_user` and `propose_conclusion` via
+`pi.registerTool()` inside the extension's shared top-level `export default
+function(pi)`. Because the same extension file is discovered by every
+`DefaultResourceLoader` — not just the per-persona `AgentSession`s spun up by
+`/discuss`, but also the root/main interactive pi session the user directly
+chats with — both tools leaked onto the root agent's tool set. This
+contradicted this ADR's own framing of `ask_user`/`propose_conclusion` as
+tools that exist to mediate *persona* control flow during a discussion, never
+as general-purpose tools for the root agent. This was caught live: the root
+agent had `ask_user` available and used it mid-conversation, standing in for
+the human directly instead of it being scoped to discussion personas.
+
+**Decision:** Registration and allowlisting were being conflated. The fix is
+to stop calling `pi.registerTool()` for these two tools anywhere on the
+shared `ExtensionAPI`. Instead:
+
+1. `ask-user.ts`/`propose-conclusion.ts` export `buildAskUserTool()` /
+   `buildProposeConclusionTool()` factory functions returning
+   `defineTool({...})`-wrapped definitions (same `execute`/`renderCall`/
+   `renderResult` as before), built once and reused across personas (they're
+   stateless).
+2. `index.ts`'s `loadTurnSessions` passes these tool objects directly via
+   `createAgentSession({ tools: [...persona.tools, ASK_USER_TOOL_NAME,
+   PROPOSE_CONCLUSION_TOOL_NAME], customTools: [askUserTool,
+   proposeConclusionTool], ... })`, rather than relying on global
+   registration plus name-based allowlisting.
+
+This keeps both tools entirely out of `pi.getAllTools()`/`pi.setActiveTools()`
+on the root session — a stronger guarantee than merely excluding them from
+the root session's *active* tool set while leaving them registered (the
+rejected alternative), which would still leave them visible/callable if
+something else ever re-activated them.
+
+The one-off force-conclude synthesis session (already created with `tools:
+[]`) is unaffected by this change.
+
+**Consequences:** No automated regression test was added — this package has
+no test harness yet (only `tsc --noEmit`). Verification is manual: install
+the package into a scratch project, confirm `ask_user`/`propose_conclusion`
+are absent from the root session's tool list, and confirm they still work
+normally inside `/discuss` persona turns. Going forward, any future
+discussion-only tool in this package must be added via `customTools`/
+session-scoped `tools` on each persona's `createAgentSession` call, never via
+`pi.registerTool()` on the shared `ExtensionAPI` — that pattern is now the
+load-bearing rule for this package, not just an implementation detail.
+
 ## Further Notes
 
 This ADR is the output of a structured design interview (`grill-me` skill) covering 27 sequential decision points, walking from top-level execution model down to error handling and abort semantics.

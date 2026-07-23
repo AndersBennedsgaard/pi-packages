@@ -1,8 +1,11 @@
 /**
  * `propose_conclusion` tool for the devil's-advocate discussion extension.
  *
- * Every persona's `AgentSession` gets this tool unconditionally, alongside
- * `ask_user` (see `ask-user.ts` and issue #06). Calling it is *not*
+ * Built via `buildProposeConclusionTool()` and attached to every persona's
+ * `AgentSession` explicitly through `createAgentSession({ customTools: [...],
+ * tools: [...] })` in `index.ts` — never registered on the shared
+ * `ExtensionAPI`, so it never leaks onto the root/main session (see ADR 01
+ * and its tool-registration-scoping amendment). Calling it is *not*
  * unilateral: the tool call itself only records the proposer's intent (via
  * the normal `tool_execution_start` event already captured per-turn in
  * `index.ts`'s `toolCalls` tracking — no separate shared-state plumbing is
@@ -12,7 +15,7 @@
  * proposing persona's turn completes. See ADR 01 and issue #07.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
@@ -28,15 +31,16 @@ const ProposeConclusionParams = Type.Object({
 });
 
 /**
- * Registers the `propose_conclusion` tool. It performs no orchestration
- * itself — it only acknowledges the proposal back to the calling persona so
- * its turn can complete normally. `index.ts` inspects the turn's recorded
- * tool calls afterward to detect whether `propose_conclusion` was called
- * (and with what summary), for both the initial proposal and every
- * side-check response.
+ * Builds the `propose_conclusion` tool as a standalone, stateless
+ * `ToolDefinition` (via `defineTool()`), never registered on the shared
+ * `ExtensionAPI`. It performs no orchestration itself — it only acknowledges
+ * the proposal back to the calling persona so its turn can complete
+ * normally. `index.ts` inspects the turn's recorded tool calls afterward to
+ * detect whether `propose_conclusion` was called (and with what summary),
+ * for both the initial proposal and every side-check response.
  */
-export function registerProposeConclusionTool(pi: ExtensionAPI): void {
-  pi.registerTool({
+export function buildProposeConclusionTool() {
+  return defineTool({
     name: PROPOSE_CONCLUSION_TOOL_NAME,
     label: "Propose Conclusion",
     description:

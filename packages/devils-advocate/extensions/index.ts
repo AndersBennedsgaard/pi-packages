@@ -126,7 +126,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
-import { ASK_USER_TOOL_NAME, registerAskUserTool } from "./ask-user.ts";
+import { ASK_USER_TOOL_NAME, buildAskUserTool } from "./ask-user.ts";
 import {
   DiscussionsConfigError,
   loadDiscussionsConfig,
@@ -138,8 +138,8 @@ import {
   PersonaConfigError,
 } from "./personas.ts";
 import {
+  buildProposeConclusionTool,
   PROPOSE_CONCLUSION_TOOL_NAME,
-  registerProposeConclusionTool,
 } from "./propose-conclusion.ts";
 import {
   acquireDiscussionLock,
@@ -962,6 +962,15 @@ async function loadTurnSessions(
 ): Promise<TurnSession[] | undefined> {
   const turnSessions: TurnSession[] = [];
 
+  // `ask_user` and `propose_conclusion` are stateless, so a single pair of
+  // built tool objects is built once here and reused (shared, not
+  // recreated) across every persona's `createAgentSession` call below,
+  // rather than registered globally on the shared `ExtensionAPI` (see ADR
+  // 01's tool-registration-scoping amendment) — this keeps them entirely
+  // out of the root/main session's tool set.
+  const askUserTool = buildAskUserTool();
+  const proposeConclusionTool = buildProposeConclusionTool();
+
   for (const personaName of panel.personas) {
     let persona: PersonaConfig;
     try {
@@ -999,7 +1008,9 @@ async function loadTurnSessions(
 
     // `ask_user` and `propose_conclusion` are always added on top of
     // whatever the persona's own frontmatter configures — neither is
-    // opt-in per persona.
+    // opt-in per persona. They're attached via `customTools` (not global
+    // registration) so they're only ever available on this persona session,
+    // never on the root/main session.
     const alwaysOnTools = [ASK_USER_TOOL_NAME, PROPOSE_CONCLUSION_TOOL_NAME];
     const tools = [
       ...persona.tools,
@@ -1010,6 +1021,7 @@ async function loadTurnSessions(
       cwd: ctx.cwd,
       model: resolved.model,
       tools,
+      customTools: [askUserTool, proposeConclusionTool],
       resourceLoader,
       sessionManager: SessionManager.inMemory(ctx.cwd),
     });
@@ -1716,9 +1728,6 @@ function runDiscussionsCommand(
 }
 
 export default function (pi: ExtensionAPI) {
-  registerAskUserTool(pi);
-  registerProposeConclusionTool(pi);
-
   pi.registerCommand("discuss", {
     description:
       "Start (or continue) a devil's-advocate style round-robin panel discussion. Usage: /discuss [--panel <name>] [--slug <name>] <task text> to start (omit task text to open an editor), or /discuss --resume <slug> to continue a previously started discussion.",
